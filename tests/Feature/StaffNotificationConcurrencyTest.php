@@ -1,0 +1,158 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Appointment;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Services\StaffNotificationInbox;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\Process\Process;
+use Tests\TestCase;
+
+class StaffNotificationConcurrencyTest extends TestCase
+{
+    public function test_concurrent_reads_keep_first_timestamp_and_bulk_excludes_late_commits(): void
+    {
+        $connection = config('database.default');
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Snapshot semantics are verified on PostgreSQL.');
+        }
+
+        $schema = 'staff_inbox_'.bin2hex(random_bytes(8));
+        $configKey = "database.connections.$connection.search_path";
+        $originalSearchPath = config($configKey);
+        DB::statement('CREATE SCHEMA '.$schema);
+        config([$configKey => $schema]);
+        DB::purge($connection);
+
+        try {
+            $this->assertSame(0, Artisan::call('migrate', ['--force' => true]), Artisan::output());
+            $clinic = Tenant::where('slug', Tenant::DEFAULT_SLUG)->sole();
+            app(TenantContext::class)->run($clinic, function () use ($schema, $clinic) {
+                $owner = User::factory()->create();
+                $role = Role::create(['name' => 'Inbox', 'slug' => 'inbox']);
+                $owner->roles()->attach($role);
+                foreach (['staff_notifications.view', 'staff_notifications.mark_read', 'appointments.view'] as $slug) {
+                    $role->permissions()->attach(Permission::create(['slug' => $slug, 'name' => $slug]));
+                }
+                $token = $owner->createToken('inbox concurrency')->plainTextToken;
+                $appointment = Appointment::factory()->create();
+                $inbox = app(StaffNotificationInbox::class);
+                $this->travel(-2)->minutes();
+                $first = $inbox->recordAppointment($appointment->id, $owner->id, 'single-read');
+
+                DB::beginTransaction();
+                $originalRead = $inbox->markRead($owner, (string) $first->id)->read_at->toISOString();
+                $this->travelBack();
+                $read = $this->startRequest($schema, $clinic->id, $token, "/api/staff-notifications/{$first->id}/read");
+                try {
+                    $this->waitForUpdateLock($read);
+                    DB::commit();
+                    $this->assertSame($originalRead, $this->response($read)['read_at']);
+                    $this->assertSame(1, DB::table('audit_logs')->where('resource_type', 'staff_notifications')->where('action', 'read')->count());
+                } finally {
+                    $read->stop();
+                }
+
+                // Reserve a lower sequence ID, then commit a higher, eligible row.
+                $reservedId = DB::selectOne("SELECT nextval(pg_get_serial_sequence('staff_notifications', 'id')) AS id")->id;
+                $eligible = $inbox->recordAppointment($appointment->id, $owner->id, 'bulk-eligible');
+                $this->assertLessThan($eligible->id, $reservedId);
+                DB::beginTransaction();
+                DB::table('staff_notifications')->where('id', $eligible->id)->lockForUpdate()->first();
+                $bulk = $this->startRequest($schema, $clinic->id, $token, '/api/staff-notifications/read-all');
+                try {
+                    $this->waitForUpdateLock($bulk);
+                    $late = $inbox->recordAppointment($appointment->id, $owner->id, 'late-high-id');
+                    DB::table('staff_notifications')->insert([
+                        ...collect($late->getAttributes())->except('id')->all(),
+                        'id' => $reservedId,
+                        'event_key' => 'late-low-id',
+                    ]);
+                    DB::commit();
+
+                    $this->assertSame(['marked_count' => 1, 'unread_count' => 2], $this->response($bulk));
+                    $this->assertNotNull($eligible->refresh()->read_at);
+                    $this->assertNull($late->refresh()->read_at);
+                    $this->assertNull(DB::table('staff_notifications')->where('id', $reservedId)->value('read_at'));
+                } finally {
+                    $bulk->stop();
+                }
+            });
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack(0);
+            }
+            config([$configKey => $originalSearchPath]);
+            DB::purge($connection);
+            DB::statement('DROP SCHEMA '.$schema.' CASCADE');
+        }
+    }
+
+    private function startRequest(string $schema, int $clinicId, string $token, string $path): Process
+    {
+        $bootstrap = <<<'PHP'
+            require 'vendor/autoload.php';
+            $app = require 'bootstrap/app.php';
+            $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+            $kernel->bootstrap();
+            $connection = config('database.default');
+            config(["database.connections.$connection.search_path" => getenv('INBOX_TEST_SCHEMA')]);
+            Illuminate\Support\Facades\DB::purge($connection);
+            Illuminate\Support\Facades\DB::select("SELECT set_config('application_name', ?, false)", ['staff-inbox-test-request']);
+            $request = Illuminate\Http\Request::create(getenv('INBOX_TEST_PATH'), 'POST', server: [
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_AUTHORIZATION' => 'Bearer '.getenv('INBOX_TEST_TOKEN'),
+                'HTTP_X_TENANT_ID' => getenv('INBOX_TEST_CLINIC'),
+            ]);
+            $response = $kernel->handle($request);
+            echo $response->getContent();
+            exit($response->getStatusCode() === 200 ? 0 : 1);
+            PHP;
+
+        $process = new Process([PHP_BINARY, '-r', $bootstrap], base_path(), [
+            'APP_ENV' => 'testing',
+            'APP_KEY' => config('app.key'),
+            'INBOX_TEST_SCHEMA' => $schema,
+            'INBOX_TEST_PATH' => $path,
+            'INBOX_TEST_TOKEN' => $token,
+            'INBOX_TEST_CLINIC' => (string) $clinicId,
+        ], timeout: 75);
+        $process->start();
+
+        return $process;
+    }
+
+    private function waitForUpdateLock(Process $process): void
+    {
+        $deadline = microtime(true) + 45;
+        do {
+            if (! $process->isRunning()) {
+                $this->fail('Competing request exited before taking the update lock. '.$process->getOutput().$process->getErrorOutput());
+            }
+            DB::select('SELECT pg_stat_clear_snapshot()');
+            $waiting = DB::selectOne(
+                "SELECT pid FROM pg_stat_activity WHERE application_name = ? AND wait_event_type = 'Lock' AND query LIKE ?",
+                ['staff-inbox-test-request', 'update "staff_notifications"%']
+            );
+            if ($waiting !== null) {
+                return;
+            }
+            usleep(25000);
+        } while (microtime(true) < $deadline);
+
+        $this->fail('Competing request never blocked on the notification row.');
+    }
+
+    private function response(Process $process): array
+    {
+        $this->assertSame(0, $process->wait(), $process->getOutput().$process->getErrorOutput());
+
+        return json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR)['data'];
+    }
+}

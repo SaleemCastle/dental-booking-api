@@ -54,6 +54,8 @@ yarn-error.log
 !/docs/communication-consent.md
 !/docs/communication-governance.md
 !/docs/patient-engagement.md
+!/docs/staff-notifications.openapi.json
+!/docs/staff-notifications.md
 !/docs/provider-availability.md
 !/docs/reporting.md
 !/docs/insurance-reporting.md
@@ -70,6 +72,7 @@ yarn-error.log
 !/docs/postman/patient-insurance.postman_environment.json
 !/docs/postman/dental-booking.postman_collection.json
 !/docs/postman/local.postman_environment.json
+!/docs/postman/staff-notifications.postman_collection.json
 !/docs/postman/insurance-evidence.postman_collection.json
 !/docs/postman/insurance-evidence.postman_environment.json
 !/docs/postman/insurance-catalog.postman_collection.json
