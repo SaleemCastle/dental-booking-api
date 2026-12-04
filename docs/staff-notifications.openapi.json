@@ -1,0 +1,849 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Dental Booking Staff Notifications API",
+    "version": "1.0.0",
+    "description": "P6-M1 staff in-app inbox. A typed appointment target maps to GET /api/appointments/{id}. Handle a destination 403 or 404 with a generic unavailable state."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8000",
+      "description": "Local development"
+    }
+  ],
+  "security": [
+    {
+      "sanctumBearer": []
+    },
+    {
+      "sanctumSession": []
+    }
+  ],
+  "paths": {
+    "/api/staff-notifications": {
+      "get": {
+        "tags": [
+          "Staff Notifications"
+        ],
+        "operationId": "listStaffNotifications",
+        "summary": "List staff notifications",
+        "description": "Requires exact staff_notifications.view. Visibility also requires exact appointments.view and a live same-clinic appointment associated with the original patient. Results are ordered by created_at descending, then id descending.",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "unread"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of visible recipient rows.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store, private"
+                }
+              },
+              "X-Tenant-Id": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "code",
+                    "data",
+                    "errors",
+                    "meta",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      }
+                    },
+                    "errors": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "pagination"
+                      ],
+                      "properties": {
+                        "pagination": {
+                          "$ref": "#/components/schemas/Pagination"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 200,
+                  "message": "OK",
+                  "code": null,
+                  "data": [
+                    {
+                      "id": 41,
+                      "type": "appointment.activity",
+                      "target": {
+                        "kind": "appointment",
+                        "id": 17
+                      },
+                      "created_at": "2026-12-03T14:00:00.000000Z",
+                      "read_at": null
+                    }
+                  ],
+                  "errors": null,
+                  "meta": {
+                    "pagination": {
+                      "currentPage": 1,
+                      "perPage": 25,
+                      "total": 1,
+                      "lastPage": 1,
+                      "from": 1,
+                      "to": 1,
+                      "hasMorePages": false
+                    }
+                  },
+                  "requestId": "example-request"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Tenant"
+        }
+      ]
+    },
+    "/api/staff-notifications/unread-count": {
+      "get": {
+        "tags": [
+          "Staff Notifications"
+        ],
+        "operationId": "countUnreadStaffNotifications",
+        "summary": "Count unread staff notifications",
+        "description": "Requires exact staff_notifications.view. Counts the same visible unread rows as the feed.",
+        "responses": {
+          "200": {
+            "description": "Visible unread count.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store, private"
+                }
+              },
+              "X-Tenant-Id": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "code",
+                    "data",
+                    "errors",
+                    "meta",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "unread_count"
+                      ],
+                      "properties": {
+                        "unread_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "errors": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 200,
+                  "message": "OK",
+                  "code": null,
+                  "data": {
+                    "unread_count": 1
+                  },
+                  "errors": null,
+                  "meta": null,
+                  "requestId": "example-request"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Tenant"
+        }
+      ]
+    },
+    "/api/staff-notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Staff Notifications"
+        ],
+        "operationId": "markStaffNotificationRead",
+        "summary": "Mark a staff notification read",
+        "description": "Requires both exact inbox grants and a currently visible source. Send an empty request. Repeating a successful mark returns the original UTC timestamp. Opening the target does not mark it read.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "First-read timestamp.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store, private"
+                }
+              },
+              "X-Tenant-Id": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "code",
+                    "data",
+                    "errors",
+                    "meta",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "read_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 1
+                        },
+                        "read_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "example": "2026-12-03T14:00:00.000000Z"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "errors": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 200,
+                  "message": "OK",
+                  "code": null,
+                  "data": {
+                    "id": 41,
+                    "read_at": "2026-12-03T14:00:00.000000Z"
+                  },
+                  "errors": null,
+                  "meta": null,
+                  "requestId": "example-request"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Missing"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Tenant"
+        }
+      ]
+    },
+    "/api/staff-notifications/read-all": {
+      "post": {
+        "tags": [
+          "Staff Notifications"
+        ],
+        "operationId": "markAllStaffNotificationsRead",
+        "summary": "Mark all visible staff notifications read",
+        "description": "Requires exact staff_notifications.view and staff_notifications.mark_read. Send an empty request. PostgreSQL selects and marks the authorized unread rows in one UPDATE snapshot. Later commits stay unread, even when they have lower IDs. The response recomputes the current visible unread count.",
+        "responses": {
+          "200": {
+            "description": "Rows changed and the recomputed unread count.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store, private"
+                }
+              },
+              "X-Tenant-Id": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "statusCode",
+                    "message",
+                    "code",
+                    "data",
+                    "errors",
+                    "meta",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "statusCode": {
+                      "type": "integer",
+                      "enum": [
+                        200
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "marked_count",
+                        "unread_count"
+                      ],
+                      "properties": {
+                        "marked_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "unread_count": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "errors": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "meta": {
+                      "type": "object",
+                      "nullable": true,
+                      "enum": [
+                        null
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "example": {
+                  "success": true,
+                  "statusCode": 200,
+                  "message": "OK",
+                  "code": null,
+                  "data": {
+                    "marked_count": 1,
+                    "unread_count": 0
+                  },
+                  "errors": null,
+                  "meta": null,
+                  "requestId": "example-request"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/Invalid"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Tenant"
+        }
+      ]
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sanctumBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "sanctumSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "laravel_session",
+        "description": "First-party Sanctum session. POST requests also require the existing X-XSRF-TOKEN header."
+      }
+    },
+    "parameters": {
+      "Tenant": {
+        "name": "X-Tenant-Id",
+        "in": "header",
+        "required": false,
+        "description": "Select an active clinic membership. Required if the user belongs to multiple active clinics.",
+        "schema": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing or invalid Sanctum authentication.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "success": false,
+              "statusCode": 401,
+              "message": "Unauthenticated.",
+              "code": "UNAUTHENTICATED",
+              "data": null,
+              "errors": null,
+              "meta": null,
+              "requestId": "example-request"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Clinic membership or an exact inbox grant is missing.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Missing": {
+        "description": "The notification is unavailable. Missing, other recipients, other clinics and inaccessible sources use the same response.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "success": false,
+              "statusCode": 404,
+              "message": "Resource not found.",
+              "code": "NOT_FOUND",
+              "data": null,
+              "errors": null,
+              "meta": null,
+              "requestId": "example-request"
+            }
+          }
+        }
+      },
+      "Invalid": {
+        "description": "Invalid filter, pagination, clinic selection or input to a read operation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Notification": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "target",
+          "created_at",
+          "read_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "appointment.activity"
+            ]
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "appointment"
+                ]
+              },
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-03T14:00:00.000000Z"
+          },
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": null,
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "Pagination": {
+        "type": "object",
+        "required": [
+          "currentPage",
+          "perPage",
+          "total",
+          "lastPage",
+          "from",
+          "to",
+          "hasMorePages"
+        ],
+        "properties": {
+          "currentPage": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastPage": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "hasMorePages": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "success",
+          "statusCode",
+          "message",
+          "code",
+          "data",
+          "errors",
+          "meta",
+          "requestId"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "statusCode": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "enum": [
+              null
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "nullable": true
+          },
+          "meta": {
+            "type": "object",
+            "nullable": true
+          },
+          "requestId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

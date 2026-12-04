@@ -1,0 +1,329 @@
+{
+  "info": {
+    "name": "Dental Booking Staff Notifications P6-M1",
+    "description": "Requests mirror docs/staff-notifications.openapi.json. Use synthetic fixtures in a disposable environment. POST requests require allow_read_writes=true.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "tenant_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notification_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "allow_read_writes",
+      "value": "false",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.request.method === 'POST' && pm.variables.get('allow_read_writes') !== 'true') {",
+          "    pm.execution.skipRequest();",
+          "}",
+          "if (!pm.variables.get('tenant_id')) {",
+          "    pm.request.headers.remove('X-Tenant-Id');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "All notifications",
+      "request": {
+        "description": "Requires exact staff_notifications.view. Visibility also requires exact appointments.view and a live same-clinic appointment associated with the original patient. Results are ordered by created_at descending, then id descending.",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Tenant-Id",
+            "value": "{{tenant_id}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/staff-notifications?filter=all&page=1&per_page=25",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "staff-notifications"
+          ],
+          "query": [
+            {
+              "key": "filter",
+              "value": "all"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "per_page",
+              "value": "25"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"All notifications returns the M1 contract\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const payload = pm.response.json();",
+              "    pm.expect(payload.success).to.equal(true);",
+              "    pm.expect(payload.statusCode).to.equal(200);",
+              "    pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "    pm.expect(payload.data).to.be.an('array');",
+              "    pm.expect(payload.meta.pagination.perPage).to.be.at.most(50);",
+              "    payload.data.forEach(item => {",
+              "        pm.expect(item).to.have.all.keys('id', 'type', 'target', 'created_at', 'read_at');",
+              "        pm.expect(item.type).to.equal('appointment.activity');",
+              "        pm.expect(item.target).to.have.all.keys('kind', 'id');",
+              "        pm.expect(item.target.kind).to.equal('appointment');",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unread notifications",
+      "request": {
+        "description": "Requires exact staff_notifications.view. Visibility also requires exact appointments.view and a live same-clinic appointment associated with the original patient. Results are ordered by created_at descending, then id descending.",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Tenant-Id",
+            "value": "{{tenant_id}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/staff-notifications?filter=unread&page=1&per_page=25",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "staff-notifications"
+          ],
+          "query": [
+            {
+              "key": "filter",
+              "value": "unread"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "per_page",
+              "value": "25"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Unread notifications returns the M1 contract\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const payload = pm.response.json();",
+              "    pm.expect(payload.success).to.equal(true);",
+              "    pm.expect(payload.statusCode).to.equal(200);",
+              "    pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "    pm.expect(payload.data).to.be.an('array');",
+              "    payload.data.forEach(item => pm.expect(item.read_at).to.be.null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unread count",
+      "request": {
+        "description": "Requires exact staff_notifications.view. Counts the same visible unread rows as the feed.",
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Tenant-Id",
+            "value": "{{tenant_id}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/staff-notifications/unread-count",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "staff-notifications",
+            "unread-count"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Unread count returns the M1 contract\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const payload = pm.response.json();",
+              "    pm.expect(payload.success).to.equal(true);",
+              "    pm.expect(payload.statusCode).to.equal(200);",
+              "    pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "    pm.expect(payload.data.unread_count).to.be.a('number').and.at.least(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mark one read",
+      "request": {
+        "description": "Requires both exact inbox grants and a currently visible source. Send an empty request. Repeating a successful mark returns the original UTC timestamp. Opening the target does not mark it read.",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Tenant-Id",
+            "value": "{{tenant_id}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/staff-notifications/{{notification_id}}/read",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "staff-notifications",
+            "{{notification_id}}",
+            "read"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Mark one read returns the M1 contract\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const payload = pm.response.json();",
+              "    pm.expect(payload.success).to.equal(true);",
+              "    pm.expect(payload.statusCode).to.equal(200);",
+              "    pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "    pm.expect(payload.data.id).to.equal(Number(pm.variables.get('notification_id')));",
+              "    pm.expect(payload.data.read_at).to.match(/Z$/);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mark all read",
+      "request": {
+        "description": "Requires exact staff_notifications.view and staff_notifications.mark_read. Send an empty request. PostgreSQL selects and marks the authorized unread rows in one UPDATE snapshot. Later commits stay unread, even when they have lower IDs. The response recomputes the current visible unread count.",
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Tenant-Id",
+            "value": "{{tenant_id}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/staff-notifications/read-all",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "staff-notifications",
+            "read-all"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Mark all read returns the M1 contract\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const payload = pm.response.json();",
+              "    pm.expect(payload.success).to.equal(true);",
+              "    pm.expect(payload.statusCode).to.equal(200);",
+              "    pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "    pm.expect(payload.data.marked_count).to.be.a('number').and.at.least(0);",
+              "    pm.expect(payload.data.unread_count).to.be.a('number').and.at.least(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

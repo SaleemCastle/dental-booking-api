@@ -68,6 +68,13 @@ Route::middleware('auth:sanctum')->get('tenants', function (Request $request) {
 Route::middleware('auth:sanctum')->delete('auth/token', [TokenController::class, 'destroy']);
 
 Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
+    Route::prefix('staff-notifications')->controller(\App\Http\Controllers\Api\StaffNotificationController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('unread-count', 'unreadCount');
+        Route::post('read-all', 'readAll');
+        Route::post('{id}/read', 'read')->where('id', '[1-9][0-9]{0,18}');
+    });
+
     Route::prefix('inventory/reports')->controller(InventoryReportController::class)->group(function () {
         Route::get('low-stock', 'lowStock');
         Route::get('expiry', 'expiry');

@@ -7,6 +7,7 @@ use App\Models\CommunicationConsentDecision;
 use App\Models\DentalChartRevision;
 use App\Models\OperationalNoticeBasis;
 use App\Models\Role;
+use App\Models\StaffNotification;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -80,13 +81,15 @@ class UserWorkflow
             $hasMessagingHistory = \App\Models\ConversationParticipant::withoutGlobalScope('tenant')->where('user_id', $current->id)->exists()
                 || \App\Models\CommunicationGovernancePolicy::withoutGlobalScope('tenant')->where('recorded_by', $current->id)->exists()
                 || \App\Models\ConversationGovernanceEvent::withoutGlobalScope('tenant')->where(fn ($query) => $query->where('actor_id', $current->id)->orWhere('subject_user_id', $current->id))->exists();
+            $hasNotificationHistory = StaffNotification::withoutGlobalScope('tenant')->where('recipient_user_id', $current->id)->exists();
             $retainActor = $current->id === $actor->id;
             // An override without retained history can be removed with the final membership.
             \App\Models\MessagingUserPermission::where('user_id', $current->id)->delete();
-            if (! $hasOtherClinics && ! $hasChartHistory && ! $hasConsentHistory && ! $hasMessagingHistory && ! $retainActor) {
+            $retainIdentity = $hasOtherClinics || $hasChartHistory || $hasConsentHistory || $hasMessagingHistory || $hasNotificationHistory || $retainActor;
+            if (! $retainIdentity) {
                 $current->delete();
             }
-            $this->auditLogs->record($hasOtherClinics || $hasChartHistory || $hasConsentHistory || $hasMessagingHistory || $retainActor ? 'membership_removed' : 'deleted', 'users', $current->id, $actor->id);
+            $this->auditLogs->record($retainIdentity ? 'membership_removed' : 'deleted', 'users', $current->id, $actor->id);
         }, 3);
     }
 

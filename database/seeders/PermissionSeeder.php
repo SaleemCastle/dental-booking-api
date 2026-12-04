@@ -28,7 +28,7 @@ class PermissionSeeder extends Seeder
                         ],
                     );
                     // Sensitive domain permissions require explicit clinic role grants.
-                    if (! in_array($resource, ['patient_insurance', 'insurance_catalog', 'insurance_documents', 'insurance_estimates', 'insurance_claims', 'insurance_prior_authorizations', 'insurance_remittances', 'insurance_receipts', 'insurance_obligations', 'insurance_reports', 'document_holds', 'document_quarantine', 'inventory', 'suppliers', 'purchase_orders', 'supplier_receipts', 'supplier_invoices', 'equipment', 'inventory_reports'], true)) {
+                    if (! in_array($resource, ['patient_insurance', 'insurance_catalog', 'insurance_documents', 'insurance_estimates', 'insurance_claims', 'insurance_prior_authorizations', 'insurance_remittances', 'insurance_receipts', 'insurance_obligations', 'insurance_reports', 'document_holds', 'document_quarantine', 'inventory', 'suppliers', 'purchase_orders', 'supplier_receipts', 'supplier_invoices', 'equipment', 'inventory_reports', 'staff_notifications'], true)) {
                         $permissionIds[] = $permission->id;
                     }
                 }
@@ -58,6 +58,7 @@ class PermissionSeeder extends Seeder
             'dental_charts' => ['view', 'create'],
             'treatment_plans' => ['view', 'create', 'update'],
             'tasks' => $crud,
+            'staff_notifications' => ['view', 'mark_read'],
             'messages' => $crud,
             'messaging' => ['internal.send', 'internal.receive', 'patient.send', 'preferences.manage',
                 'internal.view', 'patient.view', 'settings.manage', 'history.view', 'assign', 'escalate', 'supervise', 'archive', 'redact', 'export'],
