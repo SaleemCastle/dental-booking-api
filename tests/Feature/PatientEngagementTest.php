@@ -7,6 +7,7 @@ use App\Communications\SmtpProvider;
 use App\Communications\TwilioProvider;
 use App\Models\Appointment;
 use App\Models\ClinicNotification;
+use App\Models\CommunicationConsent;
 use App\Models\NotificationDelivery;
 use App\Models\Patient;
 use App\Models\Role;
@@ -122,6 +123,49 @@ class PatientEngagementTest extends TestCase
             foreach ($this->provider->messages as $message) {
                 $this->assertStringNotContainsString('Private clinical details', $message['message']->body);
             }
+        });
+    }
+
+    public function test_task_reminder_is_suppressed_when_worker_is_at_least_24_hours_late(): void
+    {
+        $this->within(function () {
+            [$actor, $patient] = $this->setupClinic();
+            app(TaskWorkflow::class)->create(['patient_id' => $patient->id, 'assignee_id' => $actor->id,
+                'due_date' => now()->toDateString(), 'description' => 'Private clinical details',
+                'patient_reminder_at' => now()->addHour()], $actor);
+            $this->travel(26)->hours();
+
+            $this->artisan('communications:work')->assertSuccessful();
+
+            $this->assertCount(0, $this->provider->messages);
+            $this->assertSame(2, NotificationDelivery::where('status', 'suppressed')
+                ->where('failure_reason', 'notification_stale')->count());
+            $this->assertDatabaseHas('audit_logs', ['action' => 'suppressed.notification_stale', 'resource_type' => 'notification_deliveries']);
+        });
+    }
+
+    public function test_revoked_appointment_consent_before_delivery_suppresses_queued_message(): void
+    {
+        $this->within(function () {
+            [$actor, $patient] = $this->setupClinic();
+            $this->book($patient, $actor);
+            $prior = CommunicationConsent::where('patient_id', $patient->id)->where('purpose', 'transactional')
+                ->where('scope', 'appointments')->where('channel', 'email')->firstOrFail();
+            CommunicationConsent::create([
+                'patient_id' => $patient->id, 'purpose' => 'transactional', 'scope' => 'appointments', 'channel' => 'email',
+                'status' => 'revoked', 'source' => 'patient_request', 'captured_by' => $actor->id,
+                'capture_actor_type' => 'staff', 'captured_at' => now('UTC'), 'version' => $prior->version + 1,
+                'text_version' => 'fixture-v1', 'acknowledged_text' => 'Patient revoked appointment email consent.',
+                'evidence' => 'Revocation fixture.',
+            ]);
+            $this->travel(1)->hours();
+
+            $this->artisan('communications:work')->assertSuccessful();
+
+            $this->assertCount(1, $this->provider->messages); // Only the still-authorized SMS copy.
+            $this->assertDatabaseHas('notification_deliveries', ['channel' => 'email', 'status' => 'suppressed', 'failure_reason' => 'consent_revoked']);
+            $this->assertDatabaseHas('communication_consent_decisions', ['allowed' => false, 'reason' => 'consent_revoked']);
+            $this->assertDatabaseHas('audit_logs', ['action' => 'consent_blocked', 'resource_type' => 'communication_consent_decisions']);
         });
     }
 

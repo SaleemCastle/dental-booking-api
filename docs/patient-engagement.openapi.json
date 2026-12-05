@@ -1,0 +1,155 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Patient engagement API",
+    "version": "1.0.0",
+    "description": "Appointment changes and explicit task reminder fields drive consent-checked patient notifications through the durable clinic outbox. Requests never send messages inline."
+  },
+  "paths": {
+    "/api/appointments": {
+      "post": {
+        "summary": "Book an appointment",
+        "description": "Requires appointments.create. Queues a confirmation and configured future reminders when the clinic has those events enabled.",
+        "responses": {
+          "201": {"description": "Appointment created; notifications, if eligible, are pending in the outbox."},
+          "403": {"description": "Permission denied."},
+          "422": {"description": "Invalid appointment."}
+        }
+      }
+    },
+    "/api/appointments/{appointment}": {
+      "patch": {
+        "summary": "Update or reschedule an appointment",
+        "description": "Requires appointments.update. Scheduling changes invalidate pending or retry deliveries for the previous revision and queue configured notifications for the new revision. Unchanged updates do not queue duplicates.",
+        "parameters": [{"$ref": "#/components/parameters/AppointmentId"}],
+        "responses": {
+          "200": {"description": "Appointment updated; eligible notifications are pending in the outbox."},
+          "403": {"description": "Permission denied."},
+          "404": {"description": "Appointment is outside the active clinic."},
+          "422": {"description": "Invalid update or terminal appointment."}
+        }
+      }
+    },
+    "/api/appointments/{appointment}/cancel": {
+      "post": {
+        "summary": "Cancel an appointment",
+        "description": "Requires appointments.update. Suppresses pending or retry appointment reminders and linked task reminders, then queues a configured cancellation notice.",
+        "parameters": [{"$ref": "#/components/parameters/AppointmentId"}],
+        "responses": {
+          "200": {"description": "Appointment cancelled."},
+          "403": {"description": "Permission denied."},
+          "404": {"description": "Appointment is outside the active clinic."},
+          "422": {"description": "Invalid cancellation."}
+        }
+      }
+    },
+    "/api/tasks": {
+      "post": {
+        "summary": "Create a staff task",
+        "description": "Requires tasks.create. A patient reminder is queued only when patient_id and a future patient_reminder_at are supplied and task.reminder is configured.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["assignee_id", "due_date", "description"],
+                "properties": {
+                  "patient_id": {"type": "integer", "nullable": true},
+                  "appointment_id": {"type": "integer", "nullable": true},
+                  "assignee_id": {"type": "integer"},
+                  "due_date": {"type": "string", "format": "date"},
+                  "description": {"type": "string"},
+                  "patient_reminder_at": {"type": "string", "format": "date-time", "nullable": true, "description": "Optional offset-qualified future timestamp. Patient delivery is suppressed if more than 24 hours late."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {"description": "Task created; an eligible reminder is pending in the outbox."},
+          "403": {"description": "Permission denied."},
+          "422": {"description": "Invalid task or reminder timestamp."}
+        }
+      }
+    },
+    "/api/tasks/{task}": {
+      "patch": {
+        "summary": "Update a staff task or its patient reminder time",
+        "description": "Requires tasks.update. Changing reminder time, patient, appointment or status supersedes queued deliveries and requeues only a future reminder for an open task.",
+        "parameters": [{"name": "task", "in": "path", "required": true, "schema": {"type": "integer"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "patient_id": {"type": "integer", "nullable": true},
+                  "appointment_id": {"type": "integer", "nullable": true},
+                  "assignee_id": {"type": "integer"},
+                  "due_date": {"type": "string", "format": "date"},
+                  "description": {"type": "string"},
+                  "patient_reminder_at": {"type": "string", "format": "date-time", "nullable": true, "description": "Optional offset-qualified future timestamp; null clears a pending reminder."}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Task updated."},
+          "403": {"description": "Permission denied."},
+          "404": {"description": "Task is outside the active clinic."},
+          "422": {"description": "Invalid update or reminder timestamp."}
+        }
+      }
+    },
+    "/api/tasks/{task}/status": {
+      "patch": {
+        "summary": "Change task status",
+        "description": "Requires tasks.update. Completion or cancellation suppresses unsent patient follow-up reminders. Reopening does not send unless the task has a future patient_reminder_at.",
+        "parameters": [{"name": "task", "in": "path", "required": true, "schema": {"type": "integer"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "required": ["status"], "properties": {"status": {"type": "string", "enum": ["pending", "in_progress", "completed", "cancelled"]}}}}}
+        },
+        "responses": {
+          "200": {"description": "Task status updated."},
+          "403": {"description": "Permission denied."},
+          "404": {"description": "Task is outside the active clinic."},
+          "422": {"description": "Invalid task status."}
+        }
+      }
+    },
+    "/api/patients/{patient}/communications": {
+      "get": {
+        "summary": "Read patient communication history",
+        "description": "Requires patients.view and messaging history permission. Returns paginated, sanitized notification and delivery metadata without addresses, bodies, variables, recipient hashes, or operation keys.",
+        "parameters": [{"$ref": "#/components/parameters/HistoryPage"}, {"$ref": "#/components/parameters/HistoryPerPage"}],
+        "responses": {"200": {"description": "Sanitized history."}, "403": {"description": "Permission denied."}, "404": {"description": "Patient is outside the active clinic."}}
+      }
+    },
+    "/api/appointments/{appointment}/communications": {
+      "get": {
+        "summary": "Read appointment communication history",
+        "description": "Requires appointments.view and messaging history permission. Returns paginated, sanitized notification and delivery metadata without addresses, bodies, variables, recipient hashes, or operation keys.",
+        "parameters": [{"$ref": "#/components/parameters/AppointmentId"}, {"$ref": "#/components/parameters/HistoryPage"}, {"$ref": "#/components/parameters/HistoryPerPage"}],
+        "responses": {"200": {"description": "Sanitized history."}, "403": {"description": "Permission denied."}, "404": {"description": "Appointment is outside the active clinic."}}
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "AppointmentId": {"name": "appointment", "in": "path", "required": true, "schema": {"type": "integer"}},
+      "HistoryPage": {"name": "page", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1}},
+      "HistoryPerPage": {"name": "per_page", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 15}}
+    },
+    "schemas": {
+      "DeliveryStatus": {
+        "type": "string",
+        "enum": ["pending", "processing", "retry", "accepted", "delivered", "failed", "suppressed", "unknown"],
+        "description": "Delivery state. Status responses expose sanitized metadata only."
+      }
+    }
+  }
+}
