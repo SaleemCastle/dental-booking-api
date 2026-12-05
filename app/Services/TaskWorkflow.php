@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Appointment;
 use App\Models\Patient;
+use App\Models\StaffNotification;
 use App\Models\Task;
 use App\Models\User;
 use Carbon\Carbon;
@@ -55,7 +56,7 @@ class TaskWorkflow
             Patient::query()->lockForUpdate()->findOrFail($task->patient_id);
         }
 
-        User::forCurrentTenant()->lockForUpdate()->findOrFail($task->assignee_id);
+        $assignee = User::forCurrentTenant()->lockForUpdate()->findOrFail($task->assignee_id);
 
         if ($task->status === 'completed') {
             if ($previousStatus !== 'completed') {
@@ -75,9 +76,25 @@ class TaskWorkflow
         if ($engagementChanged) {
             $task->communication_revision++;
         }
+        $notificationType = match (true) {
+            ! $task->exists => StaffNotification::TASK_ASSIGNED,
+            $task->isDirty('assignee_id') => StaffNotification::TASK_REASSIGNED,
+            $task->isDirty('due_date') => StaffNotification::TASK_DUE_DATE_CHANGED,
+            default => null,
+        };
+        $assignmentChanged = ! $task->exists || $task->isDirty(['assignee_id', 'patient_id', 'appointment_id']);
+        if ($notificationType !== null || $assignmentChanged) {
+            $task->staff_notification_revision = ((int) $task->staff_notification_revision) + 1;
+            if ($assignmentChanged) {
+                $task->staff_assignment_revision = $task->staff_notification_revision;
+            }
+        }
         $task->save();
         if ($engagementChanged && $actor !== null) {
             app(PatientEngagementService::class)->taskChanged($task, $actor->id);
+        }
+        if ($notificationType !== null && $actor !== null) {
+            app(StaffNotificationInbox::class)->recordTaskChange($task, $assignee, $actor, $notificationType);
         }
 
         return $task->refresh();

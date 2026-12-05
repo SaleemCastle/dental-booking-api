@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Dental Booking Staff Notifications P6-M1",
+    "name": "Dental Booking Staff Notifications",
     "description": "Requests mirror docs/staff-notifications.openapi.json. Use synthetic fixtures in a disposable environment. POST requests require allow_read_writes=true.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -61,7 +61,7 @@
     {
       "name": "All notifications",
       "request": {
-        "description": "Requires exact staff_notifications.view. Visibility also requires exact appointments.view and a live same-clinic appointment associated with the original patient. Results are ordered by created_at descending, then id descending.",
+        "description": "Requires exact staff_notifications.view. Live source rules apply to every result and to unread counts and read mutations. Appointments require exact appointments.view and the original patient. Internal messages require live staff participation and effective messaging internal view. Task events require current assignment, exact tasks.view and exact patients.view for a patient-linked task. Results are ordered by created_at descending, then id descending.",
         "method": "GET",
         "header": [
           {
@@ -104,7 +104,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"All notifications returns the M1 contract\", function () {",
+              "pm.test(\"All notifications returns the inbox contract\", function () {",
               "    pm.response.to.have.status(200);",
               "    const payload = pm.response.json();",
               "    pm.expect(payload.success).to.equal(true);",
@@ -114,9 +114,9 @@
               "    pm.expect(payload.meta.pagination.perPage).to.be.at.most(50);",
               "    payload.data.forEach(item => {",
               "        pm.expect(item).to.have.all.keys('id', 'type', 'target', 'created_at', 'read_at');",
-              "        pm.expect(item.type).to.equal('appointment.activity');",
               "        pm.expect(item.target).to.have.all.keys('kind', 'id');",
-              "        pm.expect(item.target.kind).to.equal('appointment');",
+              "        const targets = {\"appointment.activity\":\"appointment\",\"message.received\":\"conversation_thread\",\"task.assigned\":\"task\",\"task.reassigned\":\"task\",\"task.due_date_changed\":\"task\"};",
+              "        pm.expect(targets).to.have.property(item.type, item.target.kind);",
               "    });",
               "});"
             ]
@@ -127,7 +127,7 @@
     {
       "name": "Unread notifications",
       "request": {
-        "description": "Requires exact staff_notifications.view. Visibility also requires exact appointments.view and a live same-clinic appointment associated with the original patient. Results are ordered by created_at descending, then id descending.",
+        "description": "Requires exact staff_notifications.view. Live source rules apply to every result and to unread counts and read mutations. Appointments require exact appointments.view and the original patient. Internal messages require live staff participation and effective messaging internal view. Task events require current assignment, exact tasks.view and exact patients.view for a patient-linked task. Results are ordered by created_at descending, then id descending.",
         "method": "GET",
         "header": [
           {
@@ -170,7 +170,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Unread notifications returns the M1 contract\", function () {",
+              "pm.test(\"Unread notifications returns the inbox contract\", function () {",
               "    pm.response.to.have.status(200);",
               "    const payload = pm.response.json();",
               "    pm.expect(payload.success).to.equal(true);",
@@ -217,7 +217,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Unread count returns the M1 contract\", function () {",
+              "pm.test(\"Unread count returns the inbox contract\", function () {",
               "    pm.response.to.have.status(200);",
               "    const payload = pm.response.json();",
               "    pm.expect(payload.success).to.equal(true);",
@@ -264,7 +264,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Mark one read returns the M1 contract\", function () {",
+              "pm.test(\"Mark one read returns the inbox contract\", function () {",
               "    pm.response.to.have.status(200);",
               "    const payload = pm.response.json();",
               "    pm.expect(payload.success).to.equal(true);",
@@ -311,7 +311,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Mark all read returns the M1 contract\", function () {",
+              "pm.test(\"Mark all read returns the inbox contract\", function () {",
               "    pm.response.to.have.status(200);",
               "    const payload = pm.response.json();",
               "    pm.expect(payload.success).to.equal(true);",
