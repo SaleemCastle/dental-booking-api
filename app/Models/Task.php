@@ -29,6 +29,8 @@ class Task extends Model
     ];
 
     protected $casts = ['communication_revision' => 'integer',
+        'staff_notification_revision' => 'integer',
+        'staff_assignment_revision' => 'integer',
         'patient_id' => 'integer',
         'appointment_id' => 'integer',
         'assignee_id' => 'integer',

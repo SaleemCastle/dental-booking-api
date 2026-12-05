@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Dental Booking Staff Notifications API",
-    "version": "1.0.0",
-    "description": "P6-M1 staff in-app inbox. A typed appointment target maps to GET /api/appointments/{id}. Handle a destination 403 or 404 with a generic unavailable state."
+    "version": "1.1.0",
+    "description": "Recipient-owned staff in-app inbox. Appointment targets map to GET /api/appointments/{id}, conversation_thread targets to GET /api/conversation-threads/{id}, and task targets to GET /api/tasks/{id}. Handle a destination 403 or 404 with a generic unavailable state."
   },
   "servers": [
     {
@@ -27,7 +27,7 @@
         ],
         "operationId": "listStaffNotifications",
         "summary": "List staff notifications",
-        "description": "Requires exact staff_notifications.view. Visibility also requires exact appointments.view and a live same-clinic appointment associated with the original patient. Results are ordered by created_at descending, then id descending.",
+        "description": "Requires exact staff_notifications.view. Live source rules apply to every result and to unread counts and read mutations. Appointments require exact appointments.view and the original patient. Internal messages require live staff participation and effective messaging internal view. Task events require current assignment, exact tasks.view and exact patients.view for a patient-linked task. Results are ordered by created_at descending, then id descending.",
         "parameters": [
           {
             "name": "filter",
@@ -152,6 +152,26 @@
                   "code": null,
                   "data": [
                     {
+                      "id": 43,
+                      "type": "task.reassigned",
+                      "target": {
+                        "kind": "task",
+                        "id": 12
+                      },
+                      "created_at": "2026-12-03T14:00:00.000000Z",
+                      "read_at": null
+                    },
+                    {
+                      "id": 42,
+                      "type": "message.received",
+                      "target": {
+                        "kind": "conversation_thread",
+                        "id": 8
+                      },
+                      "created_at": "2026-12-03T14:00:00.000000Z",
+                      "read_at": null
+                    },
+                    {
                       "id": 41,
                       "type": "appointment.activity",
                       "target": {
@@ -167,10 +187,10 @@
                     "pagination": {
                       "currentPage": 1,
                       "perPage": 25,
-                      "total": 1,
+                      "total": 3,
                       "lastPage": 1,
                       "from": 1,
-                      "to": 1,
+                      "to": 3,
                       "hasMorePages": false
                     }
                   },
@@ -711,7 +731,11 @@
           "type": {
             "type": "string",
             "enum": [
-              "appointment.activity"
+              "appointment.activity",
+              "message.received",
+              "task.assigned",
+              "task.reassigned",
+              "task.due_date_changed"
             ]
           },
           "target": {
@@ -724,7 +748,9 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "appointment"
+                  "appointment",
+                  "conversation_thread",
+                  "task"
                 ]
               },
               "id": {
@@ -747,7 +773,65 @@
             "nullable": true
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "appointment.activity"
+                ]
+              },
+              "target": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "appointment"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "message.received"
+                ]
+              },
+              "target": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "conversation_thread"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "type": {
+                "enum": [
+                  "task.assigned",
+                  "task.reassigned",
+                  "task.due_date_changed"
+                ]
+              },
+              "target": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "task"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
       },
       "Pagination": {
         "type": "object",

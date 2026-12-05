@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\Appointment;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\StaffNotification;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\StaffNotificationInbox;
+use App\Services\TaskWorkflow;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,7 @@ use Tests\TestCase;
 
 class StaffNotificationConcurrencyTest extends TestCase
 {
-    public function test_concurrent_reads_keep_first_timestamp_and_bulk_excludes_late_commits(): void
+    public function test_concurrent_reads_bulk_cutoff_and_task_edits_preserve_inbox_consistency(): void
     {
         $connection = config('database.default');
         if (DB::getDriverName() !== 'pgsql') {
@@ -83,6 +85,8 @@ class StaffNotificationConcurrencyTest extends TestCase
                 } finally {
                     $bulk->stop();
                 }
+
+                $this->verifyConcurrentTaskEdit($schema, $clinic, $owner, $role, $token);
             });
         } finally {
             if (DB::transactionLevel() > 0) {
@@ -94,7 +98,34 @@ class StaffNotificationConcurrencyTest extends TestCase
         }
     }
 
-    private function startRequest(string $schema, int $clinicId, string $token, string $path): Process
+    private function verifyConcurrentTaskEdit(string $schema, Tenant $clinic, User $actor, Role $actorRole, string $token): void
+    {
+        foreach (['tasks.update', 'tasks.view'] as $slug) {
+            $actorRole->permissions()->attach(Permission::firstOrCreate(['slug' => $slug], ['name' => $slug]));
+        }
+        $assignee = User::factory()->create();
+        $assignee->roles()->attach($actorRole);
+        $workflow = app(TaskWorkflow::class);
+        $task = $workflow->create([
+            'assignee_id' => $assignee->id, 'description' => 'Concurrency fixture', 'due_date' => now()->addDays(2)->toDateString(),
+        ], $actor);
+        $change = ['due_date' => now()->addDays(3)->toDateString()];
+
+        DB::beginTransaction();
+        $workflow->update($task, $change, $actor);
+        $request = $this->startRequest($schema, $clinic->id, $token, "/api/tasks/{$task->id}", 'PATCH', $change);
+        try {
+            $this->waitForUpdateLock($request, 'select %from "tasks"%for update%');
+            DB::commit();
+            $this->response($request);
+            $this->assertSame(['task.assigned', 'task.due_date_changed'], StaffNotification::where('task_id', $task->id)->orderBy('id')->pluck('type')->all());
+            $this->assertSame(2, $task->refresh()->staff_notification_revision);
+        } finally {
+            $request->stop();
+        }
+    }
+
+    private function startRequest(string $schema, int $clinicId, string $token, string $path, string $method = 'POST', array $body = []): Process
     {
         $bootstrap = <<<'PHP'
             require 'vendor/autoload.php';
@@ -105,11 +136,12 @@ class StaffNotificationConcurrencyTest extends TestCase
             config(["database.connections.$connection.search_path" => getenv('INBOX_TEST_SCHEMA')]);
             Illuminate\Support\Facades\DB::purge($connection);
             Illuminate\Support\Facades\DB::select("SELECT set_config('application_name', ?, false)", ['staff-inbox-test-request']);
-            $request = Illuminate\Http\Request::create(getenv('INBOX_TEST_PATH'), 'POST', server: [
+            $request = Illuminate\Http\Request::create(getenv('INBOX_TEST_PATH'), getenv('INBOX_TEST_METHOD'), server: [
                 'HTTP_ACCEPT' => 'application/json',
                 'HTTP_AUTHORIZATION' => 'Bearer '.getenv('INBOX_TEST_TOKEN'),
                 'HTTP_X_TENANT_ID' => getenv('INBOX_TEST_CLINIC'),
-            ]);
+                'CONTENT_TYPE' => 'application/json',
+            ], content: getenv('INBOX_TEST_BODY'));
             $response = $kernel->handle($request);
             echo $response->getContent();
             exit($response->getStatusCode() === 200 ? 0 : 1);
@@ -120,6 +152,8 @@ class StaffNotificationConcurrencyTest extends TestCase
             'APP_KEY' => config('app.key'),
             'INBOX_TEST_SCHEMA' => $schema,
             'INBOX_TEST_PATH' => $path,
+            'INBOX_TEST_METHOD' => $method,
+            'INBOX_TEST_BODY' => json_encode($body, JSON_THROW_ON_ERROR),
             'INBOX_TEST_TOKEN' => $token,
             'INBOX_TEST_CLINIC' => (string) $clinicId,
         ], timeout: 75);
@@ -128,7 +162,7 @@ class StaffNotificationConcurrencyTest extends TestCase
         return $process;
     }
 
-    private function waitForUpdateLock(Process $process): void
+    private function waitForUpdateLock(Process $process, string $sqlPattern = 'update "staff_notifications"%'): void
     {
         $deadline = microtime(true) + 45;
         do {
@@ -138,7 +172,7 @@ class StaffNotificationConcurrencyTest extends TestCase
             DB::select('SELECT pg_stat_clear_snapshot()');
             $waiting = DB::selectOne(
                 "SELECT pid FROM pg_stat_activity WHERE application_name = ? AND wait_event_type = 'Lock' AND query LIKE ?",
-                ['staff-inbox-test-request', 'update "staff_notifications"%']
+                ['staff-inbox-test-request', $sqlPattern]
             );
             if ($waiting !== null) {
                 return;

@@ -175,6 +175,7 @@ final class MessagingService
             app(AuditLogService::class)->record($message->kind === 'message' ? 'sent' : $message->kind, 'conversation_messages', $message->id, $actor->id);
             $state = app(CommunicationGovernanceService::class)->state($thread);
             $state->update(['last_activity_at' => now('UTC'), 'status' => $state->status === 'resolved' ? 'open' : $state->status]);
+            app(StaffNotificationInbox::class)->recordInternalMessage($thread, $message);
 
             return [$message, true];
         }, 3);
