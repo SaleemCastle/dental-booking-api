@@ -49,6 +49,10 @@ class StaffNotification extends Model
         self::PRIOR_AUTHORIZATION_STATUS_CHANGED, self::INSURANCE_CLAIM_STATUS_CHANGED,
     ];
 
+    public const ALL_TYPES = [
+        self::APPOINTMENT_ACTIVITY, self::MESSAGE_RECEIVED, ...self::TASK_TYPES, ...self::OPERATIONAL_TYPES,
+    ];
+
     public const UPDATED_AT = null;
 
     protected $fillable = ['recipient_user_id', 'appointment_id', 'patient_id', 'type', 'event_key',
