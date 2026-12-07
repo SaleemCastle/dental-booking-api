@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
 /** Called inside the source workflow transaction, with its source row locked. */
 final class PatientEngagementService
 {
+    /** Do not deliver a patient follow-up reminder more than one day after its scheduled time. */
+    public const TASK_REMINDER_MAX_LATE_MINUTES = 1440;
+
     public function appointmentChanged(Appointment $appointment, ?string $event, int $actorId): void
     {
         $this->suppress('appointment_id', $appointment->id, $actorId, keepRevision: $appointment->communication_revision);
@@ -115,6 +118,9 @@ final class PatientEngagementService
             $valid = in_array($source->status, Task::OPEN_STATUSES, true) && $source->patient_reminder_at !== null
                 && $source->patient_reminder_at->toIso8601String() === $notification->variables['reminder_time']
                 && $source->appointment_id === $notification->appointment_id;
+            if ($valid && $source->patient_reminder_at->lte(now('UTC')->subMinutes(self::TASK_REMINDER_MAX_LATE_MINUTES))) {
+                throw new DeliveryException('notification_stale');
+            }
             if ($source->appointment_id !== null) {
                 $valid = $valid && Appointment::whereKey($source->appointment_id)->where('patient_id', $source->patient_id)
                     ->whereNotIn('status', ['cancelled', 'no_show'])->exists();

@@ -16,11 +16,11 @@ Add these rules to the configuration's `events`, retaining the existing `channel
 }
 ```
 
-`appointment.reminder.minutes_before` is required for that event: 1–10 distinct integer minute offsets, each from 1 to 43200 (30 days). Other events cannot set offsets. Channels must be provisioned for the tenant. Omit events/channels you do not want. Engagement events reject internal `copy_user_ids` and select only verified, unrevoked `patient` contacts authorized for the specific event. Billing-copy contacts, patient free-text contact fields, emergency contacts and global user addresses never provide engagement fallbacks. Every available authorized contact in an enabled channel receives a separate delivery; unavailable channels are skipped and duplicate destinations are collapsed. Existing contacts need explicit authorization for the new events: revoke and register/verify a replacement through the existing contact API.
+`appointment.reminder.minutes_before` is required for that event: 1â€“10 distinct integer minute offsets, each from 1 to 43200 (30 days). Other events cannot set offsets. Channels must be provisioned for the tenant. Omit events/channels you do not want. Engagement events reject internal `copy_user_ids` and select only verified, unrevoked `patient` contacts authorized for the specific event. Billing-copy contacts, patient free-text contact fields, emergency contacts and global user addresses never provide engagement fallbacks. Every available authorized contact in an enabled channel receives a separate delivery; unavailable channels are skipped and duplicate destinations are collapsed. Existing contacts need explicit authorization for the new events: revoke and register/verify a replacement through the existing contact API.
 
 Appointment creation queues `appointment.confirmed` and future reminder offsets. Updates to scheduling fields queue `appointment.rescheduled`, invalidate prior pending/retry appointment messages, and schedule new future offsets. Status changes invalidate prior appointment messages; cancellation additionally queues `appointment.cancelled`. Cancellation/no-show also suppress pending task reminders linked to the appointment. Repeating an unchanged update emits nothing. Missed offsets are skipped when booking close to the appointment; delayed workers suppress appointment reminders after the appointment start. Appointments with communication history must be cancelled instead of physically deleted.
 
-Follow-up reminders require both the tenant `task.reminder` rule and an explicit `patient_reminder_at` on a task linked to a patient. Due dates and task descriptions alone never trigger patient messages. Example task creation:
+Follow-up reminders require both the tenant `task.reminder` rule and an explicit `patient_reminder_at` on a task linked to a patient. Due dates and task descriptions alone never trigger patient messages. A queued reminder is suppressed as `notification_stale` if the worker reaches it at least 24 hours after `patient_reminder_at`; the delivery attempt is audited and no provider call occurs. Example task creation:
 
 ```json
 {
@@ -43,12 +43,16 @@ History endpoints:
 | `GET /api/patients/{patient}/communications` | `patients.view` |
 | `GET /api/appointments/{appointment}/communications` | `appointments.view` |
 
-Both accept `page` and `per_page` (1–100; default 15), return newest-first appointment/task event and delivery metadata, and exclude addresses, variables, bodies, recipient hashes and operation keys. Billing history stays at the invoice endpoint with invoice read authorization. Source IDs, revision, actor, channel, attempts, status and sanitized outcomes support investigations. Tenant model scopes and database relationship triggers protect source ownership, including raw writes. Queue selection, suppression, attempts and outcomes append sanitized audits.
+Both accept `page` and `per_page` (1â€“100; default 15), return newest-first appointment/task event and delivery metadata, and exclude addresses, variables, bodies, recipient hashes and operation keys. Billing history stays at the invoice endpoint with invoice read authorization. Source IDs, revision, actor, channel, attempts, status and sanitized outcomes support investigations. Tenant model scopes and database relationship triggers protect source ownership, including raw writes. Queue selection, suppression, attempts and outcomes append sanitized audits.
 
 Before each send/retry the worker rechecks tenant activity, configuration revision, initiating staff membership/permissions, source revision/status, patient activity and verified event-specific contacts. Source revisions plus tenant event/source/revision keys prevent duplicate events, including repeated changes within one second and schedules moved back to an earlier time. Each recipient retains its stable operation key across retries. Configuration changes suppress earlier unsent revisions. Definite rejections use existing backoff; ambiguous acceptance is `unknown` and never automatically resent. Accepted/in-flight provider messages cannot be recalled after an appointment changes.
 
-Validation uses fake providers and isolated databases:
+See [patient-engagement.openapi.json](patient-engagement.openapi.json) for the API contract and [P6-M3 feature coverage](p6-m3-feature-coverage.md) for the requirement-to-test map.
+
+Validation uses fake providers and isolated databases. The focused suite can run against a dedicated disposable PostgreSQL database. The suite runs migrations and resets its configured database; never point it at a shared or production database:
 
 ```powershell
-php -d extension=pdo_sqlite -d extension=sqlite3 vendor/phpunit/phpunit/phpunit --filter 'PatientEngagement|ClinicCommunicationsTest|CommunicationProviderTest|AppointmentWorkflowTest|TaskApiTest|TenantIsolationTest|CoreAuditCoverageTest'
+$env:DB_CONNECTION = 'pgsql'
+$env:DB_DATABASE = 'dental_booking_p6m3_test'
+php vendor/phpunit/phpunit/phpunit --filter 'PatientEngagementTest|CommunicationConsentDeliveryTest|ClinicCommunicationsTest|CommunicationProviderTest|AppointmentWorkflowTest|TaskApiTest|TenantIsolationTest|CoreAuditCoverageTest'
 ```
