@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Dental Booking Staff Notifications",
-    "description": "Requests mirror docs/staff-notifications.openapi.json. Use synthetic fixtures in a disposable environment. POST requests require allow_read_writes=true.",
+    "description": "Requests mirror docs/staff-notifications.openapi.json. Use synthetic fixtures in a disposable environment. Read-state POSTs require allow_read_writes=true; preference PUTs require allow_preference_writes=true.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -39,6 +39,11 @@
       "key": "allow_read_writes",
       "value": "false",
       "type": "string"
+    },
+    {
+      "key": "allow_preference_writes",
+      "value": "false",
+      "type": "string"
     }
   ],
   "event": [
@@ -48,6 +53,9 @@
         "type": "text/javascript",
         "exec": [
           "if (pm.request.method === 'POST' && pm.variables.get('allow_read_writes') !== 'true') {",
+          "    pm.execution.skipRequest();",
+          "}",
+          "if (pm.request.method === 'PUT' && pm.request.url.toString().includes('/preferences') && pm.variables.get('allow_preference_writes') !== 'true') {",
           "    pm.execution.skipRequest();",
           "}",
           "if (!pm.variables.get('tenant_id')) {",
@@ -324,6 +332,32 @@
           }
         }
       ]
+    },
+    {
+      "name": "Notification preferences",
+      "request": {
+        "description": "Requires exact staff_notifications.view. Returns effective in_app preferences for the current recipient and clinic; missing rows default to enabled.",
+        "method": "GET",
+        "header": [
+          {"key": "Accept", "value": "application/json"},
+          {"key": "X-Tenant-Id", "value": "{{tenant_id}}"}
+        ],
+        "url": {"raw": "{{base_url}}/api/staff-notifications/preferences", "host": ["{{base_url}}"], "path": ["api", "staff-notifications", "preferences"]}
+      }
+    },
+    {
+      "name": "Set event preference",
+      "request": {
+        "description": "Set allow_preference_writes=true to opt in to this tenant-scoped update. Only the in_app channel is implemented; the change is audited and affects future alerts.",
+        "method": "PUT",
+        "header": [
+          {"key": "Accept", "value": "application/json"},
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "X-Tenant-Id", "value": "{{tenant_id}}"}
+        ],
+        "body": {"mode": "raw", "raw": "{\n  \"event\": \"appointment.activity\",\n  \"channel\": \"in_app\",\n  \"enabled\": false\n}"},
+        "url": {"raw": "{{base_url}}/api/staff-notifications/preferences", "host": ["{{base_url}}"], "path": ["api", "staff-notifications", "preferences"]}
+      }
     }
   ]
 }

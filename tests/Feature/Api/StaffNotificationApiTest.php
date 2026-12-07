@@ -70,6 +70,62 @@ class StaffNotificationApiTest extends TestCase
         $this->getJson(self::PATH)->assertForbidden();
     }
 
+    public function test_event_preferences_are_self_owned_audited_and_apply_to_future_in_app_alerts(): void
+    {
+        $owner = User::factory()->create();
+        $this->grant($this->clinic, $owner);
+        $appointment = Appointment::factory()->create();
+        $existing = $this->record($this->clinic, $appointment, $owner, 'before-opt-out');
+        Sanctum::actingAs($owner);
+        $this->withHeader('X-Tenant-Id', (string) $this->clinic->id);
+
+        $this->getJson(self::PATH.'/preferences')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonCount(count(\App\Models\StaffNotification::ALL_TYPES), 'data.preferences')
+            ->assertJsonPath('data.preferences.0.channel', 'in_app')->assertJsonPath('data.preferences.0.enabled', true);
+        $path = self::PATH.'/preferences';
+        $input = ['event' => 'appointment.activity', 'channel' => 'in_app', 'enabled' => false];
+        $this->putJson($path, $input)->assertOk()->assertJsonPath('data.preference.enabled', false);
+        $this->assertSame(1, DB::table('audit_logs')->where('resource_type', 'staff_notification_preferences')->where('action', 'disabled')->count());
+        $this->assertNull($this->record($this->clinic, $appointment, $owner, 'after-opt-out'));
+        $this->assertDatabaseHas('staff_notifications', ['id' => $existing->id, 'recipient_user_id' => $owner->id]);
+        $this->assertDatabaseCount('staff_notifications', 1);
+
+        $this->putJson($path, $input)->assertOk();
+        $this->assertSame(1, DB::table('audit_logs')->where('resource_type', 'staff_notification_preferences')->where('action', 'disabled')->count());
+        $this->putJson($path, ['event' => 'appointment.activity', 'channel' => 'in_app', 'enabled' => true])
+            ->assertOk()->assertJsonPath('data.preference.enabled', true);
+        $this->assertNotNull($this->record($this->clinic, $appointment, $owner, 'after-opt-in'));
+        $this->assertDatabaseCount('staff_notifications', 2);
+
+        $this->putJson($path, ['event' => 'appointment.activity', 'channel' => 'push', 'enabled' => false])->assertUnprocessable();
+        $this->putJson($path, ['event' => 'unsupported.event', 'channel' => 'in_app', 'enabled' => false])->assertUnprocessable();
+        $this->assertDatabaseCount('staff_notification_preferences', 1);
+    }
+
+    public function test_preferences_are_tenant_scoped_and_require_the_exact_inbox_view_grant(): void
+    {
+        $otherClinic = Tenant::factory()->create();
+        $owner = User::factory()->create();
+        $owner->tenants()->attach($otherClinic);
+        $this->grant($this->clinic, $owner);
+        $this->grant($otherClinic, $owner);
+        Sanctum::actingAs($owner);
+        $path = self::PATH.'/preferences';
+
+        $this->withHeader('X-Tenant-Id', (string) $this->clinic->id)
+            ->putJson($path, ['event' => 'appointment.activity', 'channel' => 'in_app', 'enabled' => false])->assertOk();
+        $this->withHeader('X-Tenant-Id', (string) $otherClinic->id)
+            ->getJson($path)->assertOk()->assertJsonPath('data.preferences.0.enabled', true);
+        $this->assertDatabaseCount('staff_notification_preferences', 1);
+
+        $outsider = User::factory()->create();
+        Sanctum::actingAs($outsider);
+        $this->withHeader('X-Tenant-Id', (string) $this->clinic->id)->getJson($path)->assertForbidden();
+        $this->withHeader('X-Tenant-Id', (string) $this->clinic->id)
+            ->putJson($path, ['event' => 'appointment.activity', 'channel' => 'in_app', 'enabled' => false])->assertForbidden();
+        $this->assertDatabaseCount('staff_notification_preferences', 1);
+    }
+
     public function test_permissions_are_exact_and_view_is_required_for_every_operation(): void
     {
         $this->getJson(self::PATH)->assertUnauthorized();

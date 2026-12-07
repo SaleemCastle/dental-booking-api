@@ -216,6 +216,37 @@
         }
       ]
     },
+    "/api/staff-notifications/preferences": {
+      "get": {
+        "tags": ["Staff Notifications"],
+        "operationId": "listStaffNotificationPreferences",
+        "summary": "List current staff notification preferences",
+        "description": "Requires exact staff_notifications.view. Preferences are scoped to the authenticated recipient and active clinic. Missing event preferences default to enabled. The only implemented staff channel is in_app; push is deferred.",
+        "responses": {
+          "200": {
+            "description": "Effective preferences for every supported event.",
+            "content": {"application/json": {"schema": {"type": "object", "properties": {"data": {"type": "object", "properties": {"preferences": {"type": "array", "items": {"$ref": "#/components/schemas/Preference"}}}}}}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        },
+        "parameters": [{"$ref": "#/components/parameters/Tenant"}]
+      },
+      "put": {
+        "tags": ["Staff Notifications"],
+        "operationId": "updateStaffNotificationPreference",
+        "summary": "Set an event preference for the authenticated staff member",
+        "description": "Requires exact staff_notifications.view. Changes are audited and apply to future in-app inbox rows. Existing history is retained.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PreferenceInput"}, "example": {"event": "appointment.activity", "channel": "in_app", "enabled": false}}}},
+        "responses": {
+          "200": {"description": "Preference saved.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PreferenceResponse"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "422": {"$ref": "#/components/responses/Invalid"}
+        },
+        "parameters": [{"$ref": "#/components/parameters/Tenant"}]
+      }
+    },
     "/api/staff-notifications/unread-count": {
       "get": {
         "tags": [
@@ -713,6 +744,28 @@
       }
     },
     "schemas": {
+      "Preference": {
+        "type": "object",
+        "required": ["event", "channel", "enabled"],
+        "properties": {
+          "event": {"type": "string", "enum": ["appointment.activity", "message.received", "task.assigned", "task.reassigned", "task.due_date_changed", "inventory.low_stock", "inventory.lot_expiring", "procurement.supplier_created", "procurement.supplier_status_changed", "procurement.purchase_order_created", "procurement.purchase_order_replaced", "procurement.supplier_receipt_recorded", "procurement.supplier_invoice_recorded", "insurance.prior_authorization_status_changed", "insurance.claim_status_changed"]},
+          "channel": {"type": "string", "enum": ["in_app"]},
+          "enabled": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      },
+      "PreferenceInput": {
+        "allOf": [{"$ref": "#/components/schemas/Preference"}]
+      },
+      "PreferenceResponse": {
+        "type": "object",
+        "required": ["success", "statusCode", "data"],
+        "properties": {
+          "success": {"type": "boolean", "enum": [true]},
+          "statusCode": {"type": "integer", "enum": [200]},
+          "data": {"type": "object", "required": ["preference"], "properties": {"preference": {"$ref": "#/components/schemas/Preference"}}}
+        }
+      },
       "Notification": {
         "type": "object",
         "required": [

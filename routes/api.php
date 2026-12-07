@@ -74,6 +74,10 @@ Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
         Route::post('read-all', 'readAll');
         Route::post('{id}/read', 'read')->where('id', '[1-9][0-9]{0,18}');
     });
+    Route::prefix('staff-notifications/preferences')->controller(\App\Http\Controllers\Api\StaffNotificationPreferenceController::class)->group(function () {
+        Route::get('', 'index');
+        Route::put('', 'update');
+    });
 
     Route::prefix('inventory/reports')->controller(InventoryReportController::class)->group(function () {
         Route::get('low-stock', 'lowStock');

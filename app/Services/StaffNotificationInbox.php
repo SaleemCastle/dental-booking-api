@@ -34,7 +34,7 @@ final class StaffNotificationInbox
     public function __construct(private readonly AuditLogService $audit) {}
 
     /** Trusted entry point for a known appointment occurrence. */
-    public function recordAppointment(int $appointmentId, int $recipientId, string $eventKey): StaffNotification
+    public function recordAppointment(int $appointmentId, int $recipientId, string $eventKey): ?StaffNotification
     {
         app(TenantContext::class)->requireId();
         if (! preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:-]{0,99}\z/', $eventKey)) {
@@ -255,9 +255,13 @@ final class StaffNotificationInbox
             })->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
-    private function record(array $key, array $attributes, ?int $actorId = null): StaffNotification
+    private function record(array $key, array $attributes, ?int $actorId = null): ?StaffNotification
     {
         return DB::transaction(function () use ($key, $attributes, $actorId) {
+            if (! app(StaffNotificationPreferenceService::class)->enabled((int) $key['recipient_user_id'], $key['type'])) {
+                return null;
+            }
+
             $notification = StaffNotification::firstOrCreate($key, $attributes);
             if ($notification->wasRecentlyCreated) {
                 $this->audit->record('created', 'staff_notifications', $notification->id, $actorId);
