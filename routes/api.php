@@ -118,6 +118,7 @@ Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
             Route::get($resource, 'definitions')->defaults('resource', $resource);
             Route::post($resource, 'createDefinition')->defaults('resource', $resource);
         }
+        Route::patch('items/{item}/low-stock-threshold', 'setLowStockThreshold')->whereNumber('item');
         Route::get('movements', 'movements');
         Route::post('movements', 'record');
         Route::post('movements/{movement}/corrections', 'correct')->whereNumber('movement');

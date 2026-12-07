@@ -14,6 +14,7 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('communications:work')->everyMinute()->withoutOverlapping();
         $schedule->command('communications:archive')->daily()->withoutOverlapping();
+        $schedule->command('inventory:scan-expiring-alerts')->dailyAt('06:00')->withoutOverlapping();
     }
 
     /**

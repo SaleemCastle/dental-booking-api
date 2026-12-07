@@ -22,6 +22,7 @@ final class InventoryWorkflow
             'sku' => ['required', 'string', self::CODE],
             'name' => ['required', 'string', 'max:160'],
             'base_unit' => ['required', 'string', 'regex:/\A[a-z][a-z0-9_-]{0,31}\z/'],
+            'low_stock_threshold' => ['sometimes', 'nullable', 'string', 'regex:/\A(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?\z/'],
         ],
         'locations' => [
             'code' => ['required', 'string', self::CODE],
@@ -68,6 +69,24 @@ final class InventoryWorkflow
             abort_if((string) $exception->getCode() === '23505', 409, 'This inventory code is already in use.');
             throw $exception;
         }
+    }
+
+    public function setLowStockThreshold(int $itemId, array $input, User $actor): stdClass
+    {
+        $this->authorize($actor, 'manage_catalog');
+        $data = $this->validate($input, ['threshold' => ['present', 'nullable', 'string', 'regex:/\A(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?\z/']]);
+        return DB::transaction(function () use ($itemId, $data, $actor) {
+            $item = $this->find($this->query('items')->lockForUpdate(), $itemId);
+            $threshold = $data['threshold'];
+            if ($threshold !== null) {
+                [$whole, $fraction] = array_pad(explode('.', $threshold, 2), 2, '');
+                $threshold = $whole.'.'.str_pad($fraction, 6, '0');
+            }
+            DB::table('inventory_items')->where('tenant_id', $this->tenant->requireId())->where('id', $itemId)->update(['low_stock_threshold' => $threshold]);
+            $this->audit->record('inventory.low_stock_threshold_set', 'inventory_items', $itemId, $actor->id);
+            app(InventoryOperationalAlerts::class)->reconcileItem($itemId, $actor->id);
+            return $this->find($this->query('items')->select('id', 'sku', 'name', 'base_unit', 'low_stock_threshold'), $itemId);
+        }, 3);
     }
 
     public function movements(array $input, User $actor): LengthAwarePaginator
@@ -143,6 +162,8 @@ final class InventoryWorkflow
                     'request_hash' => $hash,
                 ]);
                 $this->audit->record('inventory.'.$kind, 'inventory_movements', $id, $actor->id);
+                app(InventoryOperationalAlerts::class)->reconcileItem((int) $item->id, $actor->id);
+                if ($lot !== null) app(InventoryOperationalAlerts::class)->reconcileLot((int) $lot->id, $actor->id);
 
                 return ['movement' => $this->movementData($this->find($this->query('movements'), $id)), 'replayed' => false];
             }, 3);

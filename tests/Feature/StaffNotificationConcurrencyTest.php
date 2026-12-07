@@ -9,6 +9,7 @@ use App\Models\StaffNotification;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\StaffNotificationInbox;
+use App\Services\InventoryWorkflow;
 use App\Services\TaskWorkflow;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Artisan;
@@ -18,6 +19,52 @@ use Tests\TestCase;
 
 class StaffNotificationConcurrencyTest extends TestCase
 {
+    public function test_concurrent_low_stock_threshold_reconciliation_creates_one_alert(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') $this->markTestSkipped('Operational alert locking is verified on PostgreSQL.');
+        $connection = config('database.default');
+        $schema = 'operational_alert_'.bin2hex(random_bytes(8));
+        $configKey = "database.connections.$connection.search_path";
+        $originalSearchPath = config($configKey);
+        DB::statement('CREATE SCHEMA '.$schema);
+        config([$configKey => $schema]);
+        DB::purge($connection);
+        try {
+            $this->assertSame(0, Artisan::call('migrate', ['--force' => true]), Artisan::output());
+            $clinic = Tenant::where('slug', Tenant::DEFAULT_SLUG)->sole();
+            app(TenantContext::class)->run($clinic, function () use ($schema, $clinic) {
+                $owner = User::factory()->create();
+                $role = Role::create(['name' => 'Inventory threshold', 'slug' => 'inventory-threshold']);
+                $owner->roles()->attach($role);
+                foreach (['inventory.manage_catalog', 'inventory_reports.view', 'staff_notifications.view'] as $slug) {
+                    $role->permissions()->attach(Permission::create(['slug' => $slug, 'name' => $slug]));
+                }
+                $token = $owner->createToken('threshold concurrency')->plainTextToken;
+                $itemId = DB::table('inventory_items')->insertGetId([
+                    'tenant_id' => $clinic->id, 'sku' => 'THRESHOLD', 'name' => 'Threshold item', 'base_unit' => 'each',
+                ]);
+                DB::beginTransaction();
+                app(InventoryWorkflow::class)->setLowStockThreshold($itemId, ['threshold' => '0'], $owner);
+                $request = $this->startRequest($schema, $clinic->id, $token, "/api/inventory/items/$itemId/low-stock-threshold", 'PATCH', ['threshold' => '0']);
+                try {
+                    $this->waitForUpdateLock($request, 'select %from "inventory_items"%for update%');
+                    DB::commit();
+                    $this->response($request);
+                    $this->assertSame(1, DB::table('staff_notifications')->where('source_kind', 'inventory_item')->where('source_id', $itemId)->count());
+                    $this->assertSame(1, (int) DB::table('inventory_item_alert_states')->where('item_id', $itemId)->value('low_stock_revision'));
+                    $this->assertSame(1, DB::table('audit_logs')->where('resource_type', 'staff_notifications')->where('action', 'created')->count());
+                } finally {
+                    $request->stop();
+                }
+            });
+        } finally {
+            if (DB::transactionLevel() > 0) DB::rollBack(0);
+            config([$configKey => $originalSearchPath]);
+            DB::purge($connection);
+            DB::statement('DROP SCHEMA '.$schema.' CASCADE');
+        }
+    }
+
     public function test_concurrent_reads_bulk_cutoff_and_task_edits_preserve_inbox_consistency(): void
     {
         $connection = config('database.default');

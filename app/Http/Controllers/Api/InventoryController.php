@@ -22,6 +22,13 @@ final class InventoryController extends Controller
         return $this->respond($this->inventory->createDefinition($resource, $request->all(), $request->user()), 201);
     }
 
+    public function setLowStockThreshold(Request $request, string $item): JsonResponse
+    {
+        $id = filter_var($item, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_if($id === false, 404);
+        return $this->respond($this->inventory->setLowStockThreshold($id, $request->all(), $request->user()));
+    }
+
     public function movements(Request $request): JsonResponse
     {
         return $this->respond($this->inventory->movements($request->query(), $request->user()));

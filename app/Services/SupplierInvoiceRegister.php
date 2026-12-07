@@ -88,6 +88,7 @@ final class SupplierInvoiceRegister
                 return $this->replay($invoice, $actor, $hash);
             }
             $this->audit->record('procurement.supplier_invoice_recorded', self::TABLE, $invoice->id, $actor->id);
+            app(StaffNotificationInbox::class)->recordOperational('procurement.supplier_invoice_recorded', (int) $invoice->id, "supplier_invoice:{$invoice->id}:recorded", actorId: $actor->id);
 
             return ['invoice' => $this->present($invoice), 'replayed' => false];
         }, 3);

@@ -302,6 +302,9 @@ class InsurancePriorAuthorizationWorkflow
         $row->updated_at = now('UTC');
         $row->save();
 
+        if ($from !== $status) app(StaffNotificationInbox::class)->recordOperational('insurance.prior_authorization_status_changed', (int) $row->id,
+            "prior_authorization:{$row->id}:v:{$row->lock_version}", (int) $row->patient_id, $actor->id);
+
         return $this->event($row, $from, $status, $eventType, $actor, $reason, $channel);
     }
 

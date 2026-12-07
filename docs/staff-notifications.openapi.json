@@ -3,7 +3,7 @@
   "info": {
     "title": "Dental Booking Staff Notifications API",
     "version": "1.1.0",
-    "description": "Recipient-owned staff in-app inbox. Appointment targets map to GET /api/appointments/{id}, conversation_thread targets to GET /api/conversation-threads/{id}, and task targets to GET /api/tasks/{id}. Handle a destination 403 or 404 with a generic unavailable state."
+    "description": "Recipient-owned staff inbox. Operational events use live source authorization and safe deep links. Handle a destination 403 or 404 with a generic unavailable state; no external notification is sent."
   },
   "servers": [
     {
@@ -27,7 +27,7 @@
         ],
         "operationId": "listStaffNotifications",
         "summary": "List staff notifications",
-        "description": "Requires exact staff_notifications.view. Live source rules apply to every result and to unread counts and read mutations. Appointments require exact appointments.view and the original patient. Internal messages require live staff participation and effective messaging internal view. Task events require current assignment, exact tasks.view and exact patients.view for a patient-linked task. Results are ordered by created_at descending, then id descending.",
+        "description": "Requires exact staff_notifications.view. Live source rules apply to every result and to unread counts and read mutations. Appointments require appointments.view; messages require live participation and messaging internal view; tasks require current assignment and tasks.view. Operational sources require their source view permission, same-clinic source, and for insurance sources patients.view plus current patient policy authorization. Results are ordered by created_at descending, then id descending.",
         "parameters": [
           {
             "name": "filter",
@@ -736,6 +736,16 @@
               "task.assigned",
               "task.reassigned",
               "task.due_date_changed"
+              ,"inventory.low_stock",
+              "inventory.lot_expiring",
+              "procurement.supplier_created",
+              "procurement.supplier_status_changed",
+              "procurement.purchase_order_created",
+              "procurement.purchase_order_replaced",
+              "procurement.supplier_receipt_recorded",
+              "procurement.supplier_invoice_recorded",
+              "insurance.prior_authorization_status_changed",
+              "insurance.claim_status_changed"
             ]
           },
           "target": {
@@ -751,12 +761,24 @@
                   "appointment",
                   "conversation_thread",
                   "task"
+                  ,"inventory_item",
+                  "inventory_lot",
+                  "supplier",
+                  "purchase_order",
+                  "supplier_receipt",
+                  "supplier_invoice",
+                  "prior_authorization",
+                  "insurance_claim"
                 ]
               },
               "id": {
                 "type": "integer",
                 "format": "int64",
                 "minimum": 1
+              },
+              "href": {
+                "type": "string",
+                "description": "Same-origin API path. Operational targets include this property."
               }
             },
             "additionalProperties": false

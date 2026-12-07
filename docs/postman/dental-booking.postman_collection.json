@@ -3347,7 +3347,7 @@
                         "description": "Clinical writes only. Draft may become active or cancelled; active may become completed or cancelled. Activation requires a proposed item. Completion requires at least one completed item and no unfinished items. Cancellation cancels unfinished items atomically. Completed/cancelled plans and archived patients are read-only. No destructive delete endpoint.\n\nPATCH /api/treatment-plans/{treatment_plan}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"title\": \"Postman test data\",\n    \"status\": \"draft\"\n}\n",
+                            "raw": "{\n    \"title\": \"Postman test data\",\n    \"notes\": null,\n    \"status\": \"draft\"\n}\n",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3392,7 +3392,7 @@
                         "description": "Same partial update and lifecycle rules as PATCH. Clinical role required.\n\nPUT /api/treatment-plans/{treatment_plan}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"title\": \"Postman test data\",\n    \"status\": \"draft\"\n}\n",
+                            "raw": "{\n    \"title\": \"Postman test data\",\n    \"notes\": null,\n    \"status\": \"draft\"\n}\n",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3485,7 +3485,7 @@
                         "description": "Clinical role required. Proposed items can progress, complete or cancel; in-progress items can complete or cancel. Progress/completion requires an active plan. Terminal items/plans are read-only. Context updates replace the whole context; null clears it. Treatment identity, catalog_price and treatment_name are immutable. Wrong-parent items return 404.\n\nPATCH /api/treatment-plans/{treatment_plan}/items/{item}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"dentist_id\": \"{{dentist_id}}\",\n    \"estimated_price\": \"125.50\",\n    \"sequence\": 1,\n    \"priority\": \"normal\",\n    \"status\": \"proposed\"\n}\n",
+                            "raw": "{\n    \"dentist_id\": \"{{dentist_id}}\",\n    \"tooth_context\": null,\n    \"estimated_price\": \"125.50\",\n    \"sequence\": 1,\n    \"priority\": \"normal\",\n    \"notes\": null,\n    \"status\": \"proposed\"\n}\n",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -3532,7 +3532,7 @@
                         "description": "Same partial update and lifecycle rules as PATCH. Clinical role required.\n\nPUT /api/treatment-plans/{treatment_plan}/items/{item}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"dentist_id\": \"{{dentist_id}}\",\n    \"estimated_price\": \"125.50\",\n    \"sequence\": 1,\n    \"priority\": \"normal\",\n    \"status\": \"proposed\"\n}\n",
+                            "raw": "{\n    \"dentist_id\": \"{{dentist_id}}\",\n    \"tooth_context\": null,\n    \"estimated_price\": \"125.50\",\n    \"sequence\": 1,\n    \"priority\": \"normal\",\n    \"notes\": null,\n    \"status\": \"proposed\"\n}\n",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -8765,6 +8765,53 @@
                     "response": []
                 },
                 {
+                    "name": "PATCH Set or disable an item's low-stock alert threshold",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/inventory/items/{{item_id}}/low-stock-threshold",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "inventory",
+                                "items",
+                                "{{item_id}}",
+                                "low-stock-threshold"
+                            ],
+                            "query": []
+                        },
+                        "description": "Requires inventory.manage_catalog. A change is audited and immediately reconciles the current condition. Set threshold to null to disable alerts.\n\nPATCH /api/inventory/items/{item}/low-stock-threshold\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"threshold\": \"5.000000\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
                     "name": "GET List stock locations",
                     "request": {
                         "method": "GET",
@@ -9215,6 +9262,12 @@
                                     "description": "Optional filter; enable its checkbox to send it."
                                 },
                                 {
+                                    "key": "item_id",
+                                    "value": "{{item_id}}",
+                                    "disabled": true,
+                                    "description": "Optional filter; enable its checkbox to send it."
+                                },
+                                {
                                     "key": "location_id",
                                     "value": "{{location_id}}",
                                     "disabled": true,
@@ -9234,7 +9287,7 @@
                                 }
                             ]
                         },
-                        "description": "Requires inventory_reports.view and audits each successful read. Includes clinic catalog items with zero usable stock. Lots expiring today UTC are usable. The optional location narrows the ledger sum.\n\nGET /api/inventory/reports/low-stock\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                        "description": "Requires inventory_reports.view and audits each successful read. Includes clinic catalog items with zero usable stock. Lots expiring today UTC are usable. The optional location narrows the ledger sum. A single item_id without threshold uses that item's saved alert threshold; an explicit threshold overrides it.\n\nGET /api/inventory/reports/low-stock\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
                     },
                     "response": []
                 },
@@ -9269,6 +9322,12 @@
                                 {
                                     "key": "days",
                                     "value": "30",
+                                    "disabled": true,
+                                    "description": "Optional filter; enable its checkbox to send it."
+                                },
+                                {
+                                    "key": "lot_id",
+                                    "value": "{{lot_id}}",
                                     "disabled": true,
                                     "description": "Optional filter; enable its checkbox to send it."
                                 },
@@ -9328,6 +9387,12 @@
                                 "suppliers"
                             ],
                             "query": [
+                                {
+                                    "key": "id",
+                                    "value": "",
+                                    "disabled": true,
+                                    "description": "Filter to a single supplier."
+                                },
                                 {
                                     "key": "page",
                                     "value": "1",
@@ -9427,7 +9492,7 @@
                         "description": "Requires suppliers.manage.\n\nPATCH /api/procurement/suppliers/{supplier}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n    \"name\": \"Example Dental Supply\",\n    \"active\": true\n}\n",
+                            "raw": "{\n    \"name\": \"Example Dental Supply\",\n    \"email\": null,\n    \"phone\": null,\n    \"active\": true\n}\n",
                             "options": {
                                 "raw": {
                                     "language": "json"
