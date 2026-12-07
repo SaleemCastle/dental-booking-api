@@ -35,7 +35,8 @@ final class ProcurementWorkflow
     {
         $this->authorize($actor, 'suppliers.view');
 
-        return $this->page($this->query('procurement_suppliers')->select('id', 'code', 'name', 'email', 'phone', 'active'), $input);
+        return $this->page($this->query('procurement_suppliers')->select('id', 'code', 'name', 'email', 'phone', 'active'), $input,
+            ['id' => ['sometimes', 'integer', 'min:1']]);
     }
 
     public function saveSupplier(array $input, User $actor, ?int $id = null): stdClass
@@ -56,11 +57,17 @@ final class ProcurementWorkflow
                 if ($id === null) {
                     $id = DB::table('procurement_suppliers')->insertGetId([...$data, 'tenant_id' => $this->tenant->requireId()]);
                     $this->audit->record('procurement.supplier_created', 'procurement_suppliers', $id, $actor->id);
+                    app(StaffNotificationInbox::class)->recordOperational('procurement.supplier_created', $id, "supplier:$id:created", actorId: $actor->id);
                 } else {
                     $query = $this->query('procurement_suppliers')->where('id', $id);
-                    $this->find($query->clone()->lockForUpdate());
+                    $before = $this->find($query->clone()->lockForUpdate());
                     $query->update($data);
                     $this->audit->record('procurement.supplier_updated', 'procurement_suppliers', $id, $actor->id);
+                    if (array_key_exists('active', $data) && (bool) $before->active !== (bool) $data['active']) {
+                        $revision = (int) ($before->notification_revision ?? 0) + 1;
+                        DB::table('procurement_suppliers')->where('tenant_id', $this->tenant->requireId())->where('id', $id)->update(['notification_revision' => $revision]);
+                        app(StaffNotificationInbox::class)->recordOperational('procurement.supplier_status_changed', $id, "supplier:$id:status:$revision", actorId: $actor->id);
+                    }
                 }
 
                 return $this->find($this->query('procurement_suppliers')->where('id', $id)->select('id', 'code', 'name', 'email', 'phone', 'active'));
@@ -121,6 +128,7 @@ final class ProcurementWorkflow
             }
             $this->writeLines($order->id, $lines);
             $this->audit->record('procurement.draft_created', 'procurement_orders', $order->id, $actor->id);
+            app(StaffNotificationInbox::class)->recordOperational('procurement.purchase_order_created', (int) $order->id, "purchase_order:{$order->id}:v:1", actorId: $actor->id);
 
             return ['order' => $this->present($order, withLines: true), 'replayed' => false];
         }, 3);
@@ -141,6 +149,7 @@ final class ProcurementWorkflow
             $this->writeLines($id, $lines);
             $query->update(['notes' => $data['notes'] ?? null, 'version' => $order->version + 1]);
             $this->audit->record('procurement.draft_replaced', 'procurement_orders', $id, $actor->id);
+            app(StaffNotificationInbox::class)->recordOperational('procurement.purchase_order_replaced', $id, "purchase_order:$id:v:".((int) $order->version + 1), actorId: $actor->id);
 
             return $this->present($this->find($query), withLines: true);
         }, 3);

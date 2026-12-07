@@ -3494,6 +3494,34 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/InventoryConflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /api/inventory/items/{item}/low-stock-threshold:
+    parameters:
+      - { $ref: "#/components/parameters/TenantHeader" }
+      - { name: item, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    patch:
+      tags: [Inventory]
+      summary: Set or disable an item's low-stock alert threshold
+      description: Requires inventory.manage_catalog. A change is audited and immediately reconciles the current condition. Set threshold to null to disable alerts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InventoryLowStockThresholdInput" }
+      responses:
+        "200":
+          description: Updated item threshold.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/ApiEnvelope" }
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/InventoryItem" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/inventory/locations:
     parameters:
       - { $ref: "#/components/parameters/TenantHeader" }
@@ -3741,6 +3769,7 @@ paths:
       summary: List suppliers
       description: Requires suppliers.view.
       parameters:
+        - { name: id, in: query, schema: { type: integer, minimum: 1 }, description: Filter to a single supplier. }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 } }
         - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 15 } }
       responses:
@@ -4336,9 +4365,10 @@ paths:
     get:
       tags: [Inventory]
       summary: List items at or below a usable stock threshold
-      description: Requires inventory_reports.view and audits each successful read. Includes clinic catalog items with zero usable stock. Lots expiring today UTC are usable. The optional location narrows the ledger sum.
+      description: Requires inventory_reports.view and audits each successful read. Includes clinic catalog items with zero usable stock. Lots expiring today UTC are usable. The optional location narrows the ledger sum. A single item_id without threshold uses that item's saved alert threshold; an explicit threshold overrides it.
       parameters:
         - { name: threshold, in: query, schema: { type: string, default: '0', pattern: '^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$' } }
+        - { name: item_id, in: query, schema: { type: integer, minimum: 1 } }
         - { name: location_id, in: query, schema: { type: integer, minimum: 1 } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 } }
         - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 15 } }
@@ -4374,6 +4404,7 @@ paths:
       description: Requires inventory_reports.view and audits each successful read. Includes expired lots and dated lots expiring through the requested UTC window. Undated, unbatched, and zero balances are omitted.
       parameters:
         - { name: days, in: query, schema: { type: integer, minimum: 0, maximum: 365, default: 30 } }
+        - { name: lot_id, in: query, schema: { type: integer, minimum: 1 } }
         - { name: location_id, in: query, schema: { type: integer, minimum: 1 } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 } }
         - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 15 } }
@@ -4930,11 +4961,12 @@ components:
         hasMorePages: { type: boolean }
     InventoryLowStockCriteria:
       type: object
-      required: [as_of, location_id, threshold]
+      required: [as_of, location_id, threshold, item_id]
       properties:
         as_of: { type: string, format: date, description: Current UTC date. }
         location_id: { type: integer, minimum: 1, nullable: true }
         threshold: { type: string, example: "0.300001" }
+        item_id: { type: integer, minimum: 1, nullable: true }
     InventoryExpiryCriteria:
       type: object
       required: [as_of, location_id, days, through]
@@ -5247,6 +5279,13 @@ components:
         sku: { type: string, pattern: '^[A-Z0-9][A-Z0-9._-]{0,63}$', example: GLOVES-M }
         name: { type: string, minLength: 1, maxLength: 160, example: Medium gloves }
         base_unit: { type: string, pattern: '^[a-z][a-z0-9_-]{0,31}$', example: each }
+        low_stock_threshold: { type: string, nullable: true, pattern: '^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$', example: "5.000000" }
+    InventoryLowStockThresholdInput:
+      type: object
+      required: [threshold]
+      additionalProperties: false
+      properties:
+        threshold: { type: string, nullable: true, pattern: '^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$', example: "5.000000" }
     InventoryLocationInput:
       type: object
       required: [code, name]
@@ -5291,6 +5330,7 @@ components:
         sku: { type: string }
         name: { type: string }
         base_unit: { type: string }
+        low_stock_threshold: { type: string, nullable: true, example: "5.000000" }
     InventoryLocation:
       type: object
       required: [id, code, name]

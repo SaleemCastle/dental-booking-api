@@ -428,6 +428,8 @@ class InsuranceClaimWorkflow
         $claim->updated_by_user_id = $actor->id;
         $claim->updated_at = now('UTC');
         $claim->save();
+        if ($from !== $status) app(StaffNotificationInbox::class)->recordOperational('insurance.claim_status_changed', (int) $claim->id,
+            "insurance_claim:{$claim->id}:v:{$claim->lock_version}", (int) $claim->patient_id, $actor->id);
         $this->event($claim, $from, $status, $eventType, $actor, $reason);
     }
 

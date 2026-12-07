@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Appointment;
 use App\Models\ConversationMessage;
 use App\Models\ConversationThread;
+use App\Models\Patient;
 use App\Models\Role;
 use App\Models\StaffNotification;
 use App\Models\Task;
@@ -17,6 +18,19 @@ use InvalidArgumentException;
 
 final class StaffNotificationInbox
 {
+    private const OPERATIONAL_SOURCES = [
+        StaffNotification::INVENTORY_LOW_STOCK => ['inventory_item', 'inventory_items', 'inventory_reports.view', false],
+        StaffNotification::INVENTORY_LOT_EXPIRING => ['inventory_lot', 'inventory_lots', 'inventory_reports.view', false],
+        StaffNotification::SUPPLIER_CREATED => ['supplier', 'procurement_suppliers', 'suppliers.view', false],
+        StaffNotification::SUPPLIER_STATUS_CHANGED => ['supplier', 'procurement_suppliers', 'suppliers.view', false],
+        StaffNotification::PURCHASE_ORDER_CREATED => ['purchase_order', 'procurement_orders', 'purchase_orders.view', false],
+        StaffNotification::PURCHASE_ORDER_REPLACED => ['purchase_order', 'procurement_orders', 'purchase_orders.view', false],
+        StaffNotification::SUPPLIER_RECEIPT_RECORDED => ['supplier_receipt', 'procurement_supplier_receipts', 'supplier_receipts.view', false],
+        StaffNotification::SUPPLIER_INVOICE_RECORDED => ['supplier_invoice', 'procurement_supplier_invoices', 'supplier_invoices.view', false],
+        StaffNotification::PRIOR_AUTHORIZATION_STATUS_CHANGED => ['insurance_prior_authorization', 'insurance_prior_authorizations', 'insurance_prior_authorizations.view', true],
+        StaffNotification::INSURANCE_CLAIM_STATUS_CHANGED => ['insurance_claim', 'insurance_claims', 'insurance_claims.view', true],
+    ];
+
     public function __construct(private readonly AuditLogService $audit) {}
 
     /** Trusted entry point for a known appointment occurrence. */
@@ -82,6 +96,36 @@ final class StaffNotificationInbox
         ], ['patient_id' => $task->patient_id, 'task_assignment_revision' => $task->staff_assignment_revision], $actor->id);
     }
 
+    /** Record a source-linked operational event for clinic members with live source access. */
+    public function recordOperational(string $type, int $sourceId, string $eventKey, ?int $patientId = null, ?int $actorId = null): void
+    {
+        app(TenantContext::class)->requireId();
+        $definition = self::OPERATIONAL_SOURCES[$type] ?? null;
+        if ($definition === null || ! preg_match('/\A[A-Za-z0-9][A-Za-z0-9._:-]{0,99}\z/', $eventKey)) {
+            throw new InvalidArgumentException('An operational notification requires a supported type and stable event key.');
+        }
+        [$kind, $table, , $patientScoped] = $definition;
+        $source = DB::table($table)->where('tenant_id', app(TenantContext::class)->requireId())->where('id', $sourceId)->first();
+        if (! $source || ($patientScoped && ((int) $source->patient_id !== $patientId || $patientId === null))
+            || (! $patientScoped && $patientId !== null)) {
+            throw new InvalidArgumentException('Operational notification source is outside the active clinic or patient scope.');
+        }
+        $tenant = \App\Models\Tenant::where('active', true)->findOrFail(app(TenantContext::class)->requireId());
+
+        foreach (User::forCurrentTenant()->orderBy('id')->get() as $recipient) {
+            if ($recipient->hasRole('patient') || ! $this->canViewOperational($recipient, $type, $patientId)) {
+                continue;
+            }
+            $this->record([
+                'recipient_user_id' => $recipient->id,
+                'source_kind' => $kind,
+                'source_id' => $sourceId,
+                'type' => $type,
+                'event_key' => $eventKey,
+            ], ['patient_id' => $patientId], $actorId);
+        }
+    }
+
     public function visible(User $user, bool $markRead = false): Builder
     {
         app(TenantContext::class)->requireId();
@@ -100,6 +144,11 @@ final class StaffNotificationInbox
         if ($this->canViewSource($user, $permissions, 'tasks.view', Task::class)) {
             array_push($types, ...StaffNotification::TASK_TYPES);
         }
+        foreach (self::OPERATIONAL_SOURCES as $type => [, , $permission]) {
+            if ($this->canViewOperationalPermission($user, $permissions, $permission, str_starts_with($type, 'insurance.'))) {
+                $types[] = $type;
+            }
+        }
         $canViewPatients = $this->canViewSource($user, $permissions, 'patients.view', \App\Models\Patient::class);
 
         return StaffNotification::query()
@@ -114,6 +163,19 @@ final class StaffNotificationInbox
                         ->whereColumn('tasks.staff_assignment_revision', 'staff_notifications.task_assignment_revision')
                         ->whereRaw('tasks.patient_id IS NOT DISTINCT FROM staff_notifications.patient_id')
                         ->when(! $canViewPatients, fn (Builder $tasks) => $tasks->whereNull('tasks.patient_id')));
+                foreach ($this->operationalTypesFor($user, $user->permissionSlugs()) as $type) {
+                    [$kind, $table, , $patientScoped] = self::OPERATIONAL_SOURCES[$type];
+                    $authorizedSourceIds = $patientScoped ? $this->authorizedPatientSourceIds($user, $type, $kind, $table) : null;
+                    $sources->orWhere(function (Builder $operational) use ($type, $kind, $table, $patientScoped, $authorizedSourceIds) {
+                        $operational->where('type', $type)->where('source_kind', $kind)->whereExists(function ($source) use ($table, $patientScoped) {
+                            $source->selectRaw('1')->from($table)
+                                ->whereColumn($table.'.id', 'staff_notifications.source_id')
+                                ->whereColumn($table.'.tenant_id', 'staff_notifications.tenant_id')
+                                ->when($patientScoped, fn ($q) => $q->whereColumn($table.'.patient_id', 'staff_notifications.patient_id'));
+                        });
+                        if ($patientScoped) $operational->whereIn('source_id', $authorizedSourceIds);
+                    });
+                }
             });
     }
 
@@ -156,6 +218,41 @@ final class StaffNotificationInbox
     private function canViewSource(User $user, array $permissions, string $grant, string $model): bool
     {
         return in_array($grant, $permissions, true) && Gate::forUser($user)->allows('viewAny', $model);
+    }
+
+    private function canViewOperational(User $user, string $type, ?int $patientId): bool
+    {
+        [, , $permission, $patientScoped] = self::OPERATIONAL_SOURCES[$type];
+
+        return $this->canViewOperationalPermission($user, $user->permissionSlugs(), $permission, $patientScoped)
+            && (! $patientScoped || ($patientId !== null && ($patient = Patient::find($patientId)) !== null
+                && Gate::forUser($user)->allows('view', $patient)));
+    }
+
+    private function canViewOperationalPermission(User $user, array $permissions, string $permission, bool $patientScoped): bool
+    {
+        return in_array('staff_notifications.view', $permissions, true)
+            && in_array($permission, $permissions, true)
+            && (! $patientScoped || (in_array('patients.view', $permissions, true)
+                && Gate::forUser($user)->allows('viewAny', Patient::class)));
+    }
+
+    private function operationalTypesFor(User $user, array $permissions): array
+    {
+        return array_keys(array_filter(self::OPERATIONAL_SOURCES, fn ($source) =>
+            $this->canViewOperationalPermission($user, $permissions, $source[2], $source[3])));
+    }
+
+    private function authorizedPatientSourceIds(User $user, string $type, string $kind, string $table): array
+    {
+        $ids = DB::table('staff_notifications')->where('tenant_id', app(TenantContext::class)->requireId())
+            ->where('recipient_user_id', $user->id)->where('type', $type)->where('source_kind', $kind)->pluck('source_id');
+        if ($ids->isEmpty()) return [];
+        return DB::table($table)->where('tenant_id', app(TenantContext::class)->requireId())->whereIn('id', $ids)->get(['id', 'patient_id'])
+            ->filter(function ($source) use ($user) {
+                $patient = Patient::where('tenant_id', app(TenantContext::class)->requireId())->find($source->patient_id);
+                return $patient !== null && Gate::forUser($user)->allows('view', $patient);
+            })->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     private function record(array $key, array $attributes, ?int $actorId = null): StaffNotification

@@ -72,6 +72,8 @@ class InsuranceClaimResponseWorkflow
             $row->updated_by_user_id = $actor->id;
             $row->updated_at = now('UTC');
             $row->save();
+            if ($previous !== $next) app(StaffNotificationInbox::class)->recordOperational('insurance.claim_status_changed', (int) $row->id,
+                "insurance_claim:{$row->id}:v:{$row->lock_version}", (int) $row->patient_id, $actor->id);
             $event = new InsuranceClaimEvent;
             $event->forceFill(['claim_id' => $row->id, 'version' => $row->lock_version, 'from_status' => $previous, 'to_status' => $next, 'event_type' => 'insurer_response_recorded', 'reason' => $next === 'additional_information_requested' ? $data['requested_information'] : null, 'actor_id' => $actor->id, 'occurred_at' => now('UTC')])->save();
             $this->audit->record('insurance_claim_response_recorded', 'insurance_claim_responses', $response->id, $actor->id);

@@ -19,11 +19,13 @@ final class InventoryReportingService
     {
         $data = $this->parameters($input, [
             'threshold' => ['sometimes', 'required', 'string', 'regex:/\A(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?\z/'],
+            'item_id' => ['sometimes', 'integer', 'min:1'],
         ], $actor);
         [$whole, $fraction] = array_pad(explode('.', $data['threshold'] ?? '0', 2), 2, '');
         $threshold = $whole.'.'.str_pad($fraction, 6, '0');
 
-        return $this->audited('low_stock_viewed', $data, $actor, function (string $asOf, ?int $location) use ($threshold) {
+        return $this->audited('low_stock_viewed', $data, $actor, function (string $asOf, ?int $location) use ($threshold, $data) {
+            $useSavedThreshold = isset($data['item_id']) && ! isset($data['threshold']);
             $stock = $this->ledger($location)
                 ->where(function (Builder $query) use ($asOf) {
                     $query->whereNull('lots.expires_on')->orWhere('lots.expires_on', '>=', $asOf);
@@ -34,12 +36,16 @@ final class InventoryReportingService
             $items = DB::table('inventory_items as items')
                 ->where('items.tenant_id', $this->tenant->requireId())
                 ->leftJoinSub($stock, 'stock', 'stock.item_id', '=', 'items.id')
-                ->whereRaw('COALESCE(stock.quantity, 0) <= CAST(? AS numeric)', [$threshold])
+                ->when(isset($data['item_id']), fn ($q) => $q->where('items.id', $data['item_id']))
+                ->whereRaw($useSavedThreshold ? 'items.low_stock_threshold IS NOT NULL AND COALESCE(stock.quantity, 0) <= items.low_stock_threshold' : 'COALESCE(stock.quantity, 0) <= CAST(? AS numeric)', $useSavedThreshold ? [] : [$threshold])
                 ->select('items.id as item_id', 'items.sku', 'items.name', 'items.base_unit')
                 ->selectRaw('ROUND(COALESCE(stock.quantity, 0), 6)::text AS usable_quantity')
                 ->orderByRaw('COALESCE(stock.quantity, 0)')->orderBy('items.id');
 
-            return [$items, ['threshold' => $threshold]];
+            $effectiveThreshold = $useSavedThreshold
+                ? DB::table('inventory_items')->where('tenant_id', $this->tenant->requireId())->where('id', $data['item_id'])->value('low_stock_threshold')
+                : $threshold;
+            return [$items, ['threshold' => $effectiveThreshold, 'item_id' => $data['item_id'] ?? null]];
         });
     }
 
@@ -47,10 +53,11 @@ final class InventoryReportingService
     {
         $data = $this->parameters($input, [
             'days' => ['sometimes', 'integer', 'between:0,365'],
+            'lot_id' => ['sometimes', 'integer', 'min:1'],
         ], $actor);
         $days = (int) ($data['days'] ?? 30);
 
-        return $this->audited('expiry_viewed', $data, $actor, function (string $asOf, ?int $location) use ($days) {
+        return $this->audited('expiry_viewed', $data, $actor, function (string $asOf, ?int $location) use ($days, $data) {
             $through = Carbon::parse($asOf, 'UTC')->addDays($days)->toDateString();
             $lots = $this->ledger($location)
                 ->join('inventory_items as items', function (JoinClause $join) {
@@ -60,6 +67,7 @@ final class InventoryReportingService
                     $join->on('locations.tenant_id', '=', 'movements.tenant_id')->on('locations.id', '=', 'movements.location_id');
                 })
                 ->where('lots.expires_on', '<=', $through)
+                ->when(isset($data['lot_id']), fn ($q) => $q->where('movements.lot_id', $data['lot_id']))
                 ->select('movements.item_id', 'items.sku', 'items.name', 'items.base_unit', 'movements.location_id',
                     'locations.code as location_code', 'movements.lot_id', 'lots.code as lot_code', 'lots.expires_on')
                 ->selectRaw('ROUND(SUM(movements.quantity_delta), 6)::text AS physical_quantity')

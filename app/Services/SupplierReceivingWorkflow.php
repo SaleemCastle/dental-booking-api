@@ -95,8 +95,11 @@ final class SupplierReceivingWorkflow
                     'idempotency_key' => (string) Str::uuid(), 'request_hash' => $hash,
                 ]);
                 $this->audit->record('inventory.receipt', 'inventory_movements', $id, $actor->id);
+                app(InventoryOperationalAlerts::class)->reconcileItem((int) $line['item_id'], $actor->id);
+                if (! empty($line['lot_id'])) app(InventoryOperationalAlerts::class)->reconcileLot((int) $line['lot_id'], $actor->id);
             }
             $this->audit->record('procurement.supplier_receipt_recorded', self::RECEIPTS, $receipt->id, $actor->id);
+            app(StaffNotificationInbox::class)->recordOperational('procurement.supplier_receipt_recorded', (int) $receipt->id, "supplier_receipt:{$receipt->id}:recorded", actorId: $actor->id);
 
             return ['receipt' => $this->present($receipt, withLines: true), 'replayed' => false];
         }, 3);

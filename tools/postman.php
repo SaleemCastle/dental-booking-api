@@ -326,7 +326,11 @@ class PostmanExport
             }
             foreach ($fields as $field) {
                 $property = $this->expand($schema['properties'][$field] ?? []);
-                if (($property['readOnly'] ?? false) || ($property['nullable'] ?? false)) {
+                if ($property['readOnly'] ?? false) {
+                    continue;
+                }
+                if ($property['nullable'] ?? false) {
+                    $result[$field] = $property['example'] ?? null;
                     continue;
                 }
                 $result[$field] = $this->sample($property, $field);
