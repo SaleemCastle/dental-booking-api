@@ -16,6 +16,25 @@ services:
       timeout: 5s
       retries: 10
 
+  release:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: dental_booking_local
+      DB_USERNAME: dental_user
+      DB_PASSWORD: password
+      HANDYPAY_PROVISION_ENABLED: "false"
+    command: ["/usr/local/bin/release-laravel"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build:
       context: .
@@ -35,6 +54,29 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      release:
+        condition: service_completed_successfully
+
+  scheduler:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: dental_booking_local
+      DB_USERNAME: dental_user
+      DB_PASSWORD: password
+      HANDYPAY_PROVISION_ENABLED: "false"
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      release:
+        condition: service_completed_successfully
 
 volumes:
   dental_postgres_data:

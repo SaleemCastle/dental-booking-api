@@ -64,10 +64,10 @@ final class StaffNotificationInbox
             if ($recipient->hasPermission('staff_notifications.view') && $this->canReceiveInternalMessages($recipient)) {
                 $this->record([
                     'recipient_user_id' => $recipient->id,
+                    'type' => StaffNotification::MESSAGE_RECEIVED,
                     'conversation_message_id' => $message->id,
                 ], [
                     'conversation_thread_id' => $thread->id,
-                    'type' => StaffNotification::MESSAGE_RECEIVED,
                     'event_key' => 'message:'.$message->id,
                 ], $message->actor_id);
             }
