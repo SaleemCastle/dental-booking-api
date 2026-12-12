@@ -59,7 +59,8 @@ EXPOSE 10000
 
 # Render provides PORT dynamically.
 COPY docker/start.sh /usr/local/bin/start-laravel
+COPY docker/release.sh /usr/local/bin/release-laravel
 
-RUN chmod +x /usr/local/bin/start-laravel
+RUN chmod +x /usr/local/bin/start-laravel /usr/local/bin/release-laravel
 
 CMD ["/usr/local/bin/start-laravel"]

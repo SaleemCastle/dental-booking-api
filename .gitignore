@@ -89,6 +89,7 @@ yarn-error.log
 !/docs/p4-m4-c-gap-analysis.md
 !/docs/P5-M0-inventory-procurement-financial-boundaries-audit.md
 !/docs/p5-inventory-feature-coverage.md
+!/docs/p6-m6-backend-release-readiness.md
 
 # Local environment files
 .env.*
