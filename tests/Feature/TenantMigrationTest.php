@@ -101,7 +101,6 @@ class TenantMigrationTest extends TestCase
             '2026_11_26_000003_create_procurement_drafts.php',
             '2026_11_26_000002_guard_expired_inventory_lots.php',
             '2026_11_26_000001_create_stock_inventory.php',
-            '2026_11_13_000001_create_insurance_catalog.php',
             '2026_11_12_000001_add_communication_governance.php',
             '2026_11_11_000002_create_communication_consent_history.php',
             '2026_11_11_000001_create_platform_messaging.php',
@@ -120,6 +119,7 @@ class TenantMigrationTest extends TestCase
         }
         $evidence = require database_path('migrations/2026_11_14_000001_protect_document_evidence.php');
         $evidence->down();
+        (require database_path('migrations/2026_11_13_000001_create_insurance_catalog.php'))->down();
         $documents = require database_path('migrations/2026_10_26_000001_create_patient_documents.php');
         $documents->down();
         $plans = require database_path('migrations/2026_10_24_000001_create_treatment_plans.php');
