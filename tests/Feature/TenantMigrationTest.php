@@ -43,8 +43,6 @@ class TenantMigrationTest extends TestCase
         $operations->down();
         $reconciliation = require database_path('migrations/2026_10_28_000002_add_payment_reconciliation.php');
         $reconciliation->down();
-        $paymentLinks = require database_path('migrations/2026_10_28_000001_create_payment_links.php');
-        $paymentLinks->down();
         $reporting = require database_path('migrations/2026_10_28_000001_add_reporting_indexes.php');
         $reporting->down();
         (require database_path('migrations/2026_11_23_000001_add_insurance_reporting_indexes.php'))->down();
@@ -117,6 +115,8 @@ class TenantMigrationTest extends TestCase
         }
         $communications = require database_path('migrations/2026_10_28_000003_create_clinic_communications.php');
         $communications->down();
+        $paymentLinks = require database_path('migrations/2026_10_28_000001_create_payment_links.php');
+        $paymentLinks->down();
         $evidence = require database_path('migrations/2026_11_14_000001_protect_document_evidence.php');
         $evidence->down();
         (require database_path('migrations/2026_11_13_000001_create_insurance_catalog.php'))->down();
