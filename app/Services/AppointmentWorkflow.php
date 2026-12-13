@@ -187,9 +187,35 @@ class AppointmentWorkflow
                 }
                 app(PatientEngagementService::class)->appointmentChanged($appointment, $event, $actor->id);
             }
+            if ($creating) {
+                $this->notifyStaffOfCreation($appointment, $actor);
+            }
         }
 
         return $appointment->refresh();
+    }
+
+    private function notifyStaffOfCreation(Appointment $appointment, User $actor): void
+    {
+        $recipients = User::forCurrentTenant()->whereKeyNot($actor->id)
+            ->orderBy('id')->get();
+        $inbox = app(StaffNotificationInbox::class);
+
+        foreach ($recipients as $recipient) {
+            $permissions = $recipient->permissionSlugs();
+            if ($recipient->hasRole('patient')
+                || ! in_array('staff_notifications.view', $permissions, true)
+                || ! in_array('appointments.view', $permissions, true)
+                || ! in_array('patients.view', $permissions, true)) {
+                continue;
+            }
+
+            $inbox->recordAppointment(
+                (int) $appointment->id,
+                (int) $recipient->id,
+                'appointment:'.$appointment->id.':created',
+            );
+        }
     }
 
     private function ensureAvailable(Appointment $appointment): void
