@@ -76,6 +76,10 @@ class TenantMigrationTest extends TestCase
         app(AuditLogService::class)->record('created', 'patients', $patient->id, User::firstOrFail()->id);
         $note = ClinicalNote::firstOrFail();
         $note->delete();
+        (require database_path('migrations/2026_11_21_000002_create_insurer_receipt_register.php'))->down();
+        (require database_path('migrations/2026_11_21_000001_create_insurer_remittance_advices.php'))->down();
+        (require database_path('migrations/2026_11_20_000001_extend_claim_responses_appeals.php'))->down();
+        (require database_path('migrations/2026_11_19_000001_create_prior_authorizations.php'))->down();
         $evidence = require database_path('migrations/2026_11_14_000001_protect_document_evidence.php');
         $evidence->down();
         $documents = require database_path('migrations/2026_10_26_000001_create_patient_documents.php');
