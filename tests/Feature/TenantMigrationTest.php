@@ -90,6 +90,24 @@ class TenantMigrationTest extends TestCase
         }
         $patientInsurance = require database_path('migrations/2026_11_15_000001_create_patient_insurance.php');
         $patientInsurance->down();
+        foreach ([
+            '2026_12_07_000001_create_staff_notification_preferences.php',
+            '2026_12_06_000001_add_operational_staff_notifications.php',
+            '2026_12_05_000001_add_staff_notification_sources.php',
+            '2026_12_03_000001_create_staff_notifications.php',
+            '2026_11_26_000006_create_equipment_registry.php',
+            '2026_11_26_000005_create_supplier_invoice_register.php',
+            '2026_11_26_000004_create_supplier_receipts.php',
+            '2026_11_26_000003_create_procurement_drafts.php',
+            '2026_11_26_000002_guard_expired_inventory_lots.php',
+            '2026_11_26_000001_create_stock_inventory.php',
+            '2026_11_13_000001_create_insurance_catalog.php',
+            '2026_11_12_000001_add_communication_governance.php',
+            '2026_11_11_000002_create_communication_consent_history.php',
+            '2026_11_11_000001_create_platform_messaging.php',
+        ] as $filename) {
+            (require database_path('migrations/'.$filename))->down();
+        }
         $evidence = require database_path('migrations/2026_11_14_000001_protect_document_evidence.php');
         $evidence->down();
         $documents = require database_path('migrations/2026_10_26_000001_create_patient_documents.php');
