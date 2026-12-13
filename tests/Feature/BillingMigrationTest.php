@@ -96,7 +96,10 @@ class BillingMigrationTest extends TestCase
 
     private function migration(): object
     {
-        // Roll back dependent settlement schema before exercising the older billing migration.
+        // Roll back schemas that hold foreign keys to invoice_items before exercising billing rollback.
+        (require database_path('migrations/2026_11_23_000001_add_insurance_reporting_indexes.php'))->down();
+        (require database_path('migrations/2026_11_22_000001_create_settlement_v2_foundation.php'))->down();
+        (require database_path('migrations/2026_11_21_000003_create_insurer_obligation_register.php'))->down();
         (require database_path('migrations/2026_10_28_000003_create_clinic_communications.php'))->down();
         (require database_path('migrations/2026_10_28_000002_add_payment_reconciliation.php'))->down();
 

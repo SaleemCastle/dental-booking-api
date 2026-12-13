@@ -246,7 +246,7 @@
                         "description": "POST /api/patients/{patient}/insurance-associations\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
                         "body": {
                             "mode": "raw",
-                            "raw": "[]\n",
+                            "raw": "{\n    \"insurer_id\": null,\n    \"unverified_insurer_name\": null,\n    \"coverage_priority\": null\n}\n",
                             "options": {
                                 "raw": {
                                     "language": "json"
