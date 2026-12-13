@@ -1,12 +1,59 @@
 name: pull requests
 
 on:
-  pull_request_target:
-    types: [opened]
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
-  pull-requests: write
+  contents: read
 
 jobs:
-  uneditable:
-    uses: laravel/.github/.github/workflows/pull-requests.yml@main
+  same_repository_policy:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const pullRequest = context.payload.pull_request;
+            const issue = { owner: context.repo.owner, repo: context.repo.repo, issue_number: pullRequest.number };
+
+            if (pullRequest.draft) {
+              await github.rest.issues.createComment({
+                ...issue,
+                body: 'Thanks for opening a pull request. Draft pull requests are not reviewed; mark it ready when it is ready for review.'
+              });
+            }
+
+  fork_policy:
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const pullRequest = context.payload.pull_request;
+
+            if (pullRequest.draft) {
+              core.setFailed('Draft pull requests are not reviewed. Mark the pull request ready for review.');
+            } else if (!pullRequest.maintainer_can_modify) {
+              core.setFailed('Fork pull requests must allow maintainer edits before review.');
+            }
+
+            if (!pullRequest.maintainer_can_modify) {
+              await github.rest.issues.createComment({
+                ...issue,
+                body: 'Please enable maintainer edits so the team can review and update this branch.'
+              });
+              await github.rest.pulls.update({
+                owner: issue.owner,
+                repo: issue.repo,
+                pull_number: pullRequest.number,
+                state: 'closed'
+              });
+            }

@@ -41,14 +41,13 @@ class TenantMigrationTest extends TestCase
         // Exercise the Phase 1 schema before the later billing foundation exists.
         $operations = require database_path('migrations/2026_10_29_000001_add_tenant_operations.php');
         $operations->down();
-        $communications = require database_path('migrations/2026_10_28_000003_create_clinic_communications.php');
-        $communications->down();
         $reconciliation = require database_path('migrations/2026_10_28_000002_add_payment_reconciliation.php');
         $reconciliation->down();
-        $paymentLinks = require database_path('migrations/2026_10_28_000001_create_payment_links.php');
-        $paymentLinks->down();
         $reporting = require database_path('migrations/2026_10_28_000001_add_reporting_indexes.php');
         $reporting->down();
+        (require database_path('migrations/2026_11_23_000001_add_insurance_reporting_indexes.php'))->down();
+        (require database_path('migrations/2026_11_22_000001_create_settlement_v2_foundation.php'))->down();
+        (require database_path('migrations/2026_11_21_000003_create_insurer_obligation_register.php'))->down();
         $availability = require database_path('migrations/2026_10_27_000002_create_provider_availabilities.php');
         $availability->down();
         $billing = require database_path('migrations/2026_10_27_000001_build_billing_foundation.php');
@@ -73,6 +72,55 @@ class TenantMigrationTest extends TestCase
         app(AuditLogService::class)->record('created', 'patients', $patient->id, User::firstOrFail()->id);
         $note = ClinicalNote::firstOrFail();
         $note->delete();
+        foreach ([
+            '2026_11_21_000002_create_insurer_receipt_register.php',
+            '2026_11_21_000001_create_insurer_remittance_advices.php',
+            '2026_11_20_000001_extend_claim_responses_appeals.php',
+            '2026_11_19_000001_create_prior_authorizations.php',
+            '2026_11_18_000001_create_insurance_claims.php',
+            '2026_11_17_000001_link_estimates_to_treatment_plan_items.php',
+            '2026_11_16_000002_create_insurance_estimates.php',
+            '2026_11_16_000001_create_insurance_benefit_rules.php',
+        ] as $filename) {
+            (require database_path('migrations/'.$filename))->down();
+        }
+        $patientInsurance = require database_path('migrations/2026_11_15_000001_create_patient_insurance.php');
+        $patientInsurance->down();
+        foreach ([
+            '2026_12_07_000001_create_staff_notification_preferences.php',
+            '2026_12_06_000001_add_operational_staff_notifications.php',
+            '2026_12_05_000001_add_staff_notification_sources.php',
+            '2026_12_03_000001_create_staff_notifications.php',
+            '2026_11_26_000006_create_equipment_registry.php',
+            '2026_11_26_000005_create_supplier_invoice_register.php',
+            '2026_11_26_000004_create_supplier_receipts.php',
+            '2026_11_26_000003_create_procurement_drafts.php',
+            '2026_11_26_000002_guard_expired_inventory_lots.php',
+            '2026_11_26_000001_create_stock_inventory.php',
+            '2026_11_12_000001_add_communication_governance.php',
+            '2026_11_11_000002_create_communication_consent_history.php',
+            '2026_11_11_000001_create_platform_messaging.php',
+        ] as $filename) {
+            $dependentMigration = require database_path('migrations/'.$filename);
+            if (in_array($filename, [
+                '2026_11_26_000006_create_equipment_registry.php',
+                '2026_11_26_000005_create_supplier_invoice_register.php',
+                '2026_11_26_000004_create_supplier_receipts.php',
+                '2026_11_26_000003_create_procurement_drafts.php',
+            ], true)) {
+                DB::transaction(fn () => $dependentMigration->down());
+            } else {
+                $dependentMigration->down();
+            }
+        }
+        $communications = require database_path('migrations/2026_10_28_000003_create_clinic_communications.php');
+        $communications->down();
+        $paymentLinks = require database_path('migrations/2026_10_28_000001_create_payment_links.php');
+        $paymentLinks->down();
+        $evidence = require database_path('migrations/2026_11_14_000001_protect_document_evidence.php');
+        $evidence->down();
+        $insuranceCatalog = require database_path('migrations/2026_11_13_000001_create_insurance_catalog.php');
+        $insuranceCatalog->down();
         $documents = require database_path('migrations/2026_10_26_000001_create_patient_documents.php');
         $documents->down();
         $plans = require database_path('migrations/2026_10_24_000001_create_treatment_plans.php');
@@ -95,6 +143,9 @@ class TenantMigrationTest extends TestCase
         $charts->up();
         $plans->up();
         $documents->up();
+        $insuranceCatalog->up();
+        $evidence->up();
+        $patientInsurance->up();
         $availability->up();
         $reporting->up();
         $paymentLinks->up();

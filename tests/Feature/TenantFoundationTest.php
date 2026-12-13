@@ -8,7 +8,6 @@ use App\Models\Chair;
 use App\Models\ClinicalNote;
 use App\Models\Dentist;
 use App\Models\Invoice;
-use App\Models\Message;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Permission;
@@ -150,7 +149,6 @@ class TenantFoundationTest extends TestCase
             $payment = Payment::factory()->for($invoice)->create();
             $note = ClinicalNote::factory()->for($patient)->for($dentist)->for($appointment)->create();
             $task = Task::factory()->for($patient)->for($appointment)->create();
-            $message = Message::create(['sender_id' => $patient->id, 'receiver_id' => $patient->id, 'message_text' => 'Foreign message']);
             $referral = Referral::create(['patient_id' => $patient->id, 'dentist_id' => $dentist->id, 'referred_to_email' => 'external@example.test', 'referral_date' => '2026-11-01', 'referral_notes' => 'Foreign referral']);
             $user = User::factory()->create();
             $role = Role::create(['slug' => 'foreign', 'name' => 'Foreign']);
@@ -161,7 +159,7 @@ class TenantFoundationTest extends TestCase
                 'appointments' => $appointment->id, 'invoices' => $invoice->id, 'payments' => $payment->id,
                 'clinical-notes' => $note->id, 'tasks' => $task->id, 'users' => $user->id,
                 'roles' => $role->id, 'audit-logs' => $audit->id,
-                'messages' => $message->id, 'referrals' => $referral->id,
+                'referrals' => $referral->id,
             ];
         });
         Sanctum::actingAs($admin);
@@ -192,7 +190,7 @@ class TenantFoundationTest extends TestCase
         $this->postJson('/api/tasks', ['assignee_id' => $assignee->id, 'due_date' => '2026-11-01', 'description' => 'Test'])
             ->assertUnprocessable()->assertJsonValidationErrors('assignee_id');
         $this->postJson('/api/messages', ['sender_id' => $patient->id, 'receiver_id' => $patient->id, 'message_text' => 'Test'])
-            ->assertUnprocessable()->assertJsonValidationErrors(['sender_id', 'receiver_id']);
+            ->assertGone();
         $this->postJson('/api/invoices', ['patient_id' => $patient->id, 'invoice_number' => 'INV-test', 'amount_due' => 10, 'status' => 'unpaid'])
             ->assertUnprocessable()->assertJsonValidationErrors('patient_id');
         $this->postJson('/api/clinical-notes', ['patient_id' => $patient->id, 'dentist_id' => $provider->id, 'note_text' => 'Test'])
@@ -208,21 +206,21 @@ class TenantFoundationTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->seed(AppointmentLocationSeeder::class);
         $this->seed(PermissionSeeder::class);
-        $permissionCount = Permission::count();
+        $adminPermissionCount = Role::where('slug', Role::ADMIN)->sole()->permissions()->count();
         $tenant = Tenant::factory()->create();
-        $this->within($tenant, function () use ($permissionCount): void {
+        $this->within($tenant, function () use ($adminPermissionCount): void {
             $this->seed(RoleSeeder::class);
             $this->seed(PermissionSeeder::class);
             $this->seed(AppointmentLocationSeeder::class);
             $this->assertSame(6, Role::count());
             $this->assertSame(2, Chair::count());
-            $this->assertSame($permissionCount - 19, Role::where('slug', Role::ADMIN)->sole()->permissions()->count());
+            $this->assertSame($adminPermissionCount, Role::where('slug', Role::ADMIN)->sole()->permissions()->count());
             $this->assertFalse(Role::where('slug', Role::ADMIN)->sole()->permissions()->where('resource', 'insurance_catalog')->exists());
             $this->assertFalse(Role::where('slug', Role::ADMIN)->sole()->permissions()->where('resource', 'insurance_claims')->exists());
         });
         $this->assertSame(6, Role::count());
         $this->assertSame(2, Chair::count());
-        $this->assertSame($permissionCount, Permission::count());
+        $this->assertSame(134, Permission::count());
     }
 
     public function test_stale_models_cannot_be_written_in_another_clinic(): void
