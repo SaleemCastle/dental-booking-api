@@ -107,7 +107,12 @@ class TenantMigrationTest extends TestCase
             '2026_11_11_000001_create_platform_messaging.php',
         ] as $filename) {
             $dependentMigration = require database_path('migrations/'.$filename);
-            if ($filename === '2026_11_26_000006_create_equipment_registry.php') {
+            if (in_array($filename, [
+                '2026_11_26_000006_create_equipment_registry.php',
+                '2026_11_26_000005_create_supplier_invoice_register.php',
+                '2026_11_26_000004_create_supplier_receipts.php',
+                '2026_11_26_000003_create_procurement_drafts.php',
+            ], true)) {
                 DB::transaction(fn () => $dependentMigration->down());
             } else {
                 $dependentMigration->down();
