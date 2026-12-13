@@ -76,10 +76,20 @@ class TenantMigrationTest extends TestCase
         app(AuditLogService::class)->record('created', 'patients', $patient->id, User::firstOrFail()->id);
         $note = ClinicalNote::firstOrFail();
         $note->delete();
-        (require database_path('migrations/2026_11_21_000002_create_insurer_receipt_register.php'))->down();
-        (require database_path('migrations/2026_11_21_000001_create_insurer_remittance_advices.php'))->down();
-        (require database_path('migrations/2026_11_20_000001_extend_claim_responses_appeals.php'))->down();
-        (require database_path('migrations/2026_11_19_000001_create_prior_authorizations.php'))->down();
+        foreach ([
+            '2026_11_21_000002_create_insurer_receipt_register.php',
+            '2026_11_21_000001_create_insurer_remittance_advices.php',
+            '2026_11_20_000001_extend_claim_responses_appeals.php',
+            '2026_11_19_000001_create_prior_authorizations.php',
+            '2026_11_18_000001_create_insurance_claims.php',
+            '2026_11_17_000001_link_estimates_to_treatment_plan_items.php',
+            '2026_11_16_000002_create_insurance_estimates.php',
+            '2026_11_16_000001_create_insurance_benefit_rules.php',
+        ] as $filename) {
+            (require database_path('migrations/'.$filename))->down();
+        }
+        $patientInsurance = require database_path('migrations/2026_11_15_000001_create_patient_insurance.php');
+        $patientInsurance->down();
         $evidence = require database_path('migrations/2026_11_14_000001_protect_document_evidence.php');
         $evidence->down();
         $documents = require database_path('migrations/2026_10_26_000001_create_patient_documents.php');
@@ -105,6 +115,7 @@ class TenantMigrationTest extends TestCase
         $plans->up();
         $documents->up();
         $evidence->up();
+        $patientInsurance->up();
         $availability->up();
         $reporting->up();
         $paymentLinks->up();
