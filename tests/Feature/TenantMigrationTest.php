@@ -49,6 +49,9 @@ class TenantMigrationTest extends TestCase
         $paymentLinks->down();
         $reporting = require database_path('migrations/2026_10_28_000001_add_reporting_indexes.php');
         $reporting->down();
+        (require database_path('migrations/2026_11_23_000001_add_insurance_reporting_indexes.php'))->down();
+        (require database_path('migrations/2026_11_22_000001_create_settlement_v2_foundation.php'))->down();
+        (require database_path('migrations/2026_11_21_000003_create_insurer_obligation_register.php'))->down();
         $availability = require database_path('migrations/2026_10_27_000002_create_provider_availabilities.php');
         $availability->down();
         $billing = require database_path('migrations/2026_10_27_000001_build_billing_foundation.php');
