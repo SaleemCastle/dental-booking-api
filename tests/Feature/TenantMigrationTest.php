@@ -119,7 +119,8 @@ class TenantMigrationTest extends TestCase
         $paymentLinks->down();
         $evidence = require database_path('migrations/2026_11_14_000001_protect_document_evidence.php');
         $evidence->down();
-        (require database_path('migrations/2026_11_13_000001_create_insurance_catalog.php'))->down();
+        $insuranceCatalog = require database_path('migrations/2026_11_13_000001_create_insurance_catalog.php');
+        $insuranceCatalog->down();
         $documents = require database_path('migrations/2026_10_26_000001_create_patient_documents.php');
         $documents->down();
         $plans = require database_path('migrations/2026_10_24_000001_create_treatment_plans.php');
@@ -142,6 +143,7 @@ class TenantMigrationTest extends TestCase
         $charts->up();
         $plans->up();
         $documents->up();
+        $insuranceCatalog->up();
         $evidence->up();
         $patientInsurance->up();
         $availability->up();
