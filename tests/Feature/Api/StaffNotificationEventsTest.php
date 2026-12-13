@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\ConversationMessage;
 use App\Models\ConversationThread;
+use App\Models\Dentist;
 use App\Models\MessagingUserPermission;
 use App\Models\Patient;
 use App\Models\Permission;
@@ -40,6 +41,41 @@ class StaffNotificationEventsTest extends TestCase
     {
         parent::setUp();
         $this->clinic = Tenant::where('slug', Tenant::DEFAULT_SLUG)->sole();
+    }
+
+    public function test_appointment_creation_notifies_only_eligible_staff_and_excludes_the_creator(): void
+    {
+        $actor = $this->staff(['appointments.create', 'appointments.view', 'patients.view', ...self::INBOX_GRANTS]);
+        $recipient = $this->staff(['appointments.view', 'patients.view', ...self::INBOX_GRANTS]);
+        $withoutAppointmentView = $this->staff(['patients.view', ...self::INBOX_GRANTS]);
+        $withoutPatientView = $this->staff(['appointments.view', ...self::INBOX_GRANTS]);
+        $withoutInboxAccess = $this->staff(['appointments.view', 'patients.view']);
+        $patient = Patient::factory()->create();
+        $dentist = Dentist::factory()->create();
+
+        Sanctum::actingAs($actor);
+        $appointmentId = $this->postJson('/api/appointments', [
+            'patient_id' => $patient->id,
+            'dentist_id' => $dentist->id,
+            'appointment_date_time' => now()->addDays(2)->setTime(10, 0)->toDateTimeString(),
+            'appointment_type' => 'P6 notification visit',
+            'description' => 'Synthetic appointment event coverage.',
+        ])->assertCreated()->json('data.appointment.id');
+
+        $this->assertDatabaseCount('staff_notifications', 1);
+        Sanctum::actingAs($recipient);
+        $this->getJson(self::INBOX)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.type', StaffNotification::APPOINTMENT_ACTIVITY)
+            ->assertJsonPath('data.0.target', ['kind' => 'appointment', 'id' => $appointmentId]);
+
+        Sanctum::actingAs($actor);
+        $this->getJson(self::INBOX)->assertOk()->assertJsonCount(0, 'data');
+        Sanctum::actingAs($withoutAppointmentView);
+        $this->getJson(self::INBOX)->assertOk()->assertJsonCount(0, 'data');
+        Sanctum::actingAs($withoutPatientView);
+        $this->getJson(self::INBOX)->assertOk()->assertJsonCount(0, 'data');
+        Sanctum::actingAs($withoutInboxAccess);
+        $this->getJson(self::INBOX)->assertForbidden();
     }
 
     public function test_internal_messages_only_notify_authorized_staff_recipients_and_replays_are_deduplicated(): void
