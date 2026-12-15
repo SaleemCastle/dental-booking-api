@@ -146,6 +146,7 @@ class TenantMigrationTest extends TestCase
 
         $migration->up();
         $integrity->up();
+        $communications->up();
         $patientMobileAuth->up();
         $platformMessaging = require database_path('migrations/2026_11_11_000001_create_platform_messaging.php');
         $platformMessaging->up();
@@ -184,7 +185,6 @@ class TenantMigrationTest extends TestCase
         config(['billing.legacy_currency' => 'USD']);
         $billing->up();
         $reconciliation->up();
-        $communications->up();
         $operations->up();
     }
 
