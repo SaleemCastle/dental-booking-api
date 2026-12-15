@@ -786,7 +786,7 @@
                             ],
                             "query": []
                         },
-                        "description": "GET /api/patient/v1/patients\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                        "description": "Requires X-Tenant-Id if linked to multiple clinics. Tenant and patient scope cannot be supplied in request data.\n\nGET /api/patient/v1/patients\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
                     },
                     "response": []
                 }
