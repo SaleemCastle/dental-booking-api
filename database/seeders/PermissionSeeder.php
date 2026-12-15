@@ -46,6 +46,7 @@ class PermissionSeeder extends Seeder
         return [
             'dashboard' => ['view'],
             'patients' => ['view', 'create', 'update', 'archive', 'medical.update'],
+            'patient_portal' => ['invitations.manage'],
             'appointments' => $crud,
             'provider_availabilities' => ['view', 'update'],
             'dentists' => $crud,
