@@ -79,6 +79,11 @@ Route::prefix('patient/v1')->group(function (): void {
                 Route::get('consents', 'consents')->whereUuid('patientRef');
                 Route::post('consents', 'recordConsent')->whereUuid('patientRef');
                 Route::post('contact-verification-requests', 'requestContactVerification')->whereUuid('patientRef');
+                Route::get('appointments', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'index'])->whereUuid('patientRef');
+                Route::get('appointments/{appointment}', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'show'])->whereUuid('patientRef')->whereNumber('appointment');
+                Route::get('practitioners', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'practitioners'])->whereUuid('patientRef');
+                Route::post('appointment-requests', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'store'])->whereUuid('patientRef')->middleware('throttle:20,1');
+                Route::get('appointment-requests', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'requests'])->whereUuid('patientRef');
             });
         });
     });
@@ -337,6 +342,10 @@ Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
     Route::apiResource('patients', PatientController::class);
     Route::apiResource('dentists', DentistController::class);
     Route::apiResource('appointments', AppointmentController::class);
+    Route::get('patient-appointment-policy', [\App\Http\Controllers\Api\PatientAppointmentPolicyController::class, 'show']);
+    Route::put('patient-appointment-policy', [\App\Http\Controllers\Api\PatientAppointmentPolicyController::class, 'update']);
+    Route::get('patient-appointment-requests', [\App\Http\Controllers\Api\PatientAppointmentPolicyController::class, 'requests']);
+    Route::post('patient-appointment-requests/{requestRef}/review', [\App\Http\Controllers\Api\PatientAppointmentPolicyController::class, 'review'])->whereUuid('requestRef');
     // Retire the legacy patient-to-patient API; preserve records for controlled migration.
     Route::any('messages/{legacy?}', fn () => abort(410, 'Legacy messaging is retired. Use conversation threads.'));
     Route::get('conversation-threads', [\App\Http\Controllers\Api\ConversationController::class, 'index']);

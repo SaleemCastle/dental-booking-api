@@ -1,0 +1,61 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Patient mobile appointments API",
+    "version": "1.0.0",
+    "description": "P7-M3 backend. Patient appointment access is scoped by active patient principal, clinic and relationship. Patient changes are requests only; staff approval reuses the clinic appointment workflow."
+  },
+  "servers": [{"url": "/api/patient/v1"}],
+  "security": [{"PatientBearer": []}],
+  "paths": {
+    "/patients/{patientRef}/appointments": {
+      "parameters": [{"$ref": "#/components/parameters/PatientRef"}],
+      "get": {
+        "summary": "List patient-owned appointment summaries",
+        "parameters": [
+          {"name": "from", "in": "query", "schema": {"type": "string", "format": "date"}},
+          {"name": "to", "in": "query", "schema": {"type": "string", "format": "date"}},
+          {"name": "status", "in": "query", "schema": {"type": "string", "enum": ["scheduled", "checked_in", "in_progress", "completed", "cancelled", "no_show"]}},
+          {"name": "page", "in": "query", "schema": {"type": "integer", "minimum": 1}},
+          {"name": "per_page", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 100}}
+        ],
+        "responses": {"200": {"description": "Paginated appointment summaries"}, "404": {"description": "Relationship not found"}, "422": {"description": "Invalid filter"}}
+      }
+    },
+    "/patients/{patientRef}/appointments/{appointment}": {
+      "parameters": [{"$ref": "#/components/parameters/PatientRef"}, {"name": "appointment", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}],
+      "get": {"summary": "Read a patient-owned appointment", "responses": {"200": {"description": "Minimal appointment summary"}, "404": {"description": "Appointment or relationship not found"}}}
+    },
+    "/patients/{patientRef}/practitioners": {
+      "parameters": [{"$ref": "#/components/parameters/PatientRef"}],
+      "get": {"summary": "List clinic practitioners when patient self-service is enabled", "responses": {"200": {"description": "Minimal practitioner directory"}, "404": {"description": "Relationship not found"}, "422": {"description": "Clinic self-service is disabled"}}}
+    },
+    "/patients/{patientRef}/appointment-requests": {
+      "parameters": [{"$ref": "#/components/parameters/PatientRef"}],
+      "get": {"summary": "List request statuses for this patient", "responses": {"200": {"description": "Paginated patient-owned requests"}}},
+      "post": {
+        "summary": "Submit a booking, cancellation or reschedule request",
+        "description": "The request remains pending and does not modify the appointment. Clinic policy and current patient authority are rechecked. Booking requests require an explicit timezone in requested_at.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AppointmentRequest"}}}},
+        "responses": {"202": {"description": "Pending request submitted"}, "404": {"description": "Appointment or relationship not found"}, "422": {"description": "Policy disabled, outside policy window, or invalid request"}}
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"PatientBearer": {"type": "http", "scheme": "bearer"}},
+    "parameters": {"PatientRef": {"name": "patientRef", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}},
+    "schemas": {
+      "AppointmentRequest": {
+        "type": "object", "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["booking", "cancellation", "reschedule"]},
+          "appointment_id": {"type": "integer", "minimum": 1, "description": "Required for cancellation and reschedule; always revalidated against the active patient relationship."},
+          "preferred_dentist_id": {"type": "integer", "minimum": 1, "description": "Required for booking requests."},
+          "requested_at": {"type": "string", "format": "date-time", "description": "Required for booking and reschedule requests; explicit UTC offset required."},
+          "patient_note": {"type": ["string", "null"], "maxLength": 500}
+        }
+      }
+    }
+  }
+}
