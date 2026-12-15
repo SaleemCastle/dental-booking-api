@@ -52,6 +52,7 @@ All paths below are a **proposed patient API contract**, not routes present in t
 
 | Endpoint | Phase | Response projection | Authorization |
 |---|---|---|---|
+| `POST /patients/{patient}/portal-invitations` (staff API) | M1 | Pending enrollment result only; no reusable challenge secret in the response. | Existing staff session plus tenant context and a dedicated invitation permission; patient must be selected in the active clinic. Create a one-time challenge only for a verified contact. Delivery remains disabled until an approved provider is configured. |
 | `POST /auth/enrollment/claim` | M1 | Generic accepted result; never confirms patient/contact existence. | One-time challenge only; challenge bound to clinic, record and intended contact; rate-limited and single use. No self-selected patient or clinic IDs. |
 | `POST /auth/sessions` | M1 | Access token, expiry, session ID, principal ID and allowed next step; no patient chart data. | Patient guard credentials and verified account state only. Generic credential failure; throttling and lockout. |
 | `POST /auth/sessions/rotate` | M1 | New short-lived token/session state. | Current patient session; invalidate prior token atomically; replay rejects and revokes the token family. |
