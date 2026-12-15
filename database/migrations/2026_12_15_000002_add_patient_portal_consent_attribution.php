@@ -11,10 +11,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('communication_consents', function (Blueprint $table): void {
-            $table->foreignId('captured_by_patient_principal_id')->nullable()->after('captured_by_patient_id')
-                ->constrained('patient_principals')->restrictOnDelete();
-            $table->foreignId('captured_by_patient_link_id')->nullable()->after('captured_by_patient_principal_id')
-                ->constrained('patient_principal_links')->restrictOnDelete();
+            $table->unsignedBigInteger('captured_by_patient_principal_id')->nullable()->after('captured_by_patient_id');
+            $table->unsignedBigInteger('captured_by_patient_link_id')->nullable()->after('captured_by_patient_principal_id');
         });
 
         MigrationGuard::drop('consent_insert_guard', 'communication_consents');
@@ -50,8 +48,7 @@ return new class extends Migration
             'Invalid consent record'
         );
         Schema::table('communication_consents', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('captured_by_patient_link_id');
-            $table->dropConstrainedForeignId('captured_by_patient_principal_id');
+            $table->dropColumn(['captured_by_patient_link_id', 'captured_by_patient_principal_id']);
         });
     }
 };

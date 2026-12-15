@@ -9,6 +9,7 @@ use App\Models\PatientInsurerAssociation;
 use App\Models\PatientPrincipal;
 use App\Models\PatientPrincipalLink;
 use App\Communications\SafeTemplate;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -109,7 +110,7 @@ final class PatientSelfService
                 'active' => $association->active,
                 'effective_date' => $policy?->effective_date,
                 'expiry_date' => $policy?->expiry_date,
-                'verification' => $check === null ? null : ['outcome' => $check->outcome, 'checked_at' => $check->checked_at],
+                'verification' => $check === null ? null : ['outcome' => $check->outcome, 'checked_at' => Carbon::parse($check->checked_at, 'UTC')->toISOString()],
             ];
         });
         $associations->setCollection($items);
@@ -180,7 +181,7 @@ final class PatientSelfService
 
     public function requestContactVerification(PatientPrincipal $principal, int $tenantId, string $patientRef, array $input): PatientContact
     {
-        $this->assertOnlyFields($input, ['channel', 'address'], 'contact');
+        $this->assertOnlyFields($input, ['channel', 'address', 'authorized_events'], 'contact');
         [$link, $patient] = $this->resolve($principal, $tenantId, $patientRef);
         $data = Validator::make($input, [
             'channel' => ['required', Rule::in(['email', 'sms'])],

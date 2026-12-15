@@ -27,7 +27,7 @@ class PatientMobileSelfServiceTest extends TestCase
         [, , , $otherRef] = $this->patientSession($tenant);
 
         $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/profile")
-            ->assertOk()->assertHeader('Cache-Control', 'private, no-store')
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('data.patient.patient_ref', $ref)
             ->assertJsonPath('data.patient.profile.first_name', $patient->firstName)
             ->assertJsonMissingPath('data.patient.profile.notes')
@@ -90,13 +90,17 @@ class PatientMobileSelfServiceTest extends TestCase
     public function test_insurance_summary_is_paginated_and_never_returns_policy_identifiers(): void
     {
         [$tenant, $patient, $token, $ref] = $this->patientSession();
-        $staff = User::factory()->forTenant($tenant)->create();
-        $role = Role::firstOrCreate(['slug' => 'p7-mobile-insurance-'.$staff->id], ['name' => 'P7 mobile insurance test']);
-        $staff->roles()->attach($role);
-        foreach (['patients.view', 'patient_insurance.view', 'patient_insurance.manage'] as $slug) {
-            $permission = Permission::firstOrCreate(['slug' => $slug], ['name' => $slug]);
-            $role->permissions()->syncWithoutDetaching([$permission->id]);
-        }
+        [$staff, $role] = app(TenantContext::class)->run($tenant, function () use ($tenant): array {
+            $staff = User::factory()->forTenant($tenant)->create();
+            $role = Role::firstOrCreate(['slug' => 'p7-mobile-insurance-'.$staff->id], ['name' => 'P7 mobile insurance test']);
+            $staff->roles()->attach($role);
+            foreach (['patients.view', 'patient_insurance.view', 'patient_insurance.manage'] as $slug) {
+                $permission = Permission::firstOrCreate(['slug' => $slug], ['name' => $slug]);
+                $role->permissions()->syncWithoutDetaching([$permission->id]);
+            }
+
+            return [$staff, $role];
+        });
         app(TenantContext::class)->run($tenant, function () use ($staff, $patient): void {
             $workflow = app(PatientInsuranceWorkflow::class);
             $association = $workflow->create($patient, ['unverified_insurer_name' => 'Canopy', 'coverage_priority' => 1], $staff);
@@ -111,7 +115,7 @@ class PatientMobileSelfServiceTest extends TestCase
             ->assertJsonPath('data.insurance.0.insurer_name', 'Canopy')
             ->assertJsonPath('data.insurance.0.effective_date', '2026-01-01')
             ->assertJsonMissingPath('data.insurance.0.patient_id')
-            ->assertHeader('Cache-Control', 'private, no-store');
+            ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertStringNotContainsString('PRIVATE-POLICY-123', $response->getContent());
         $this->assertStringNotContainsString('PRIVATE-MEMBER-456', $response->getContent());
     }
