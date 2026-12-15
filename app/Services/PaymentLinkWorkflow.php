@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
+use Closure;
 
 class PaymentLinkWorkflow
 {
@@ -27,16 +28,23 @@ class PaymentLinkWorkflow
         private readonly PaymentSettlement $settlement,
     ) {}
 
-    public function create(Invoice $invoice, array $data, User $actor): PaymentLink
+    public function create(Invoice $invoice, array $data, ?User $actor, bool $patientCheckout = false, ?Closure $patientAuthorization = null): PaymentLink
     {
-        Gate::forUser($actor)->authorize('create', PaymentLink::class);
-        Gate::forUser($actor)->authorize('createPaymentLink', $invoice);
+        if (! $patientCheckout) {
+            abort_if($actor === null, 403);
+            Gate::forUser($actor)->authorize('create', PaymentLink::class);
+            Gate::forUser($actor)->authorize('createPaymentLink', $invoice);
+        }
         $this->validatePayload($data, ['idempotency_key' => ['required', 'string', 'max:100', 'regex:/\A[A-Za-z0-9._:-]+\z/']]);
 
         // Commit the attempt BEFORE any external side effect. A crash or ambiguous
         // timeout must not roll the key back and permit another hosted checkout.
-        [$link, $dispatch] = DB::transaction(function () use ($invoice, $data) {
+        [$link, $dispatch] = DB::transaction(function () use ($invoice, $data, $patientCheckout, $patientAuthorization) {
             $invoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            if ($patientCheckout) {
+                abort_if($patientAuthorization === null, 403);
+                $patientAuthorization($invoice);
+            }
             $existing = $invoice->paymentLinks()->where('idempotency_key', $data['idempotency_key'])->first();
             if ($existing) {
                 if ($existing->status === 'creating') {
@@ -96,6 +104,10 @@ class PaymentLinkWorkflow
                 $configuration->success_url, $configuration->cancel_url,
             ), $configuration->credentials);
             $this->validateResult($link, $result, creating: true);
+            if ($patientCheckout && ($result->expiresAt === null || $result->expiresAt <= now('UTC')
+                || $result->expiresAt > now('UTC')->addHour())) {
+                throw new ProviderException('invalid_response', uncertain: true);
+            }
         } catch (Throwable $error) {
             // Adapter exceptions may contain secrets; never propagate upstream errors.
             $safe = $error instanceof ProviderException ? $error : new ProviderException('unavailable', uncertain: true);
@@ -106,8 +118,8 @@ class PaymentLinkWorkflow
                     return; // A signed callback already established the remote outcome.
                 }
                 $stored->update(['status' => $safe->uncertain ? 'unknown' : 'failed']);
-                $this->auditLogs->record($stored->status, 'payment_links', $stored->id, $actor->id);
-                app(ClinicNotificationService::class)->paymentLinkUnavailable($stored->id, $actor->id);
+                $this->auditLogs->record($stored->status, 'payment_links', $stored->id, $actor?->id);
+                if ($actor !== null) app(ClinicNotificationService::class)->paymentLinkUnavailable($stored->id, $actor->id);
             }, 3);
             throw $safe;
         }
@@ -129,12 +141,14 @@ class PaymentLinkWorkflow
                     'expires_at' => $result->expiresAt, 'status' => $result->status,
                 ])->save();
                 if ($result->status === 'completed') {
-                    $this->settlement->record($invoice, $stored, $result, $actor->id);
+                    $this->settlement->record($invoice, $stored, $result, $actor?->id);
                 }
-                $this->auditLogs->record('created', 'payment_links', $stored->id, $actor->id);
-                $this->auditLogs->record($stored->status, 'payment_links', $stored->id, $actor->id);
-                app(ClinicNotificationService::class)->paymentLinkCreated($stored->id, $actor->id);
-                app(ClinicNotificationService::class)->paymentLinkUnavailable($stored->id, $actor->id);
+                $this->auditLogs->record('created', 'payment_links', $stored->id, $actor?->id);
+                $this->auditLogs->record($stored->status, 'payment_links', $stored->id, $actor?->id);
+                if ($actor !== null) {
+                    app(ClinicNotificationService::class)->paymentLinkCreated($stored->id, $actor->id);
+                    app(ClinicNotificationService::class)->paymentLinkUnavailable($stored->id, $actor->id);
+                }
                 $stored->wasRecentlyCreated = true;
 
                 return $stored;

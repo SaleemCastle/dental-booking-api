@@ -79,6 +79,9 @@ Route::prefix('patient/v1')->group(function (): void {
                 Route::get('consents', 'consents')->whereUuid('patientRef');
                 Route::post('consents', 'recordConsent')->whereUuid('patientRef');
                 Route::post('contact-verification-requests', 'requestContactVerification')->whereUuid('patientRef');
+                Route::get('invoices', [\App\Http\Controllers\Api\PatientBillingController::class, 'invoices'])->whereUuid('patientRef');
+                Route::get('receipts', [\App\Http\Controllers\Api\PatientBillingController::class, 'receipts'])->whereUuid('patientRef');
+                Route::post('invoices/{invoice}/checkout', [\App\Http\Controllers\Api\PatientBillingController::class, 'checkout'])->whereUuid('patientRef')->whereNumber('invoice')->middleware('throttle:10,1');
                 Route::get('appointments', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'index'])->whereUuid('patientRef');
                 Route::get('appointments/{appointment}', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'show'])->whereUuid('patientRef')->whereNumber('appointment');
                 Route::get('practitioners', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'practitioners'])->whereUuid('patientRef');
