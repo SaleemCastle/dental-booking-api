@@ -44,7 +44,7 @@ class PatientMobileMessagingTest extends TestCase
         });
 
         $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/conversations")
-            ->assertOk()->assertHeader('Cache-Control', 'private, no-store')
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonCount(1, 'data.threads')->assertJsonPath('data.threads.0.thread_id', $thread->id)
             ->assertJsonMissingPath('data.threads.0.patient_id')->assertJsonMissingPath('data.threads.0.created_by');
         $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/conversations/{$thread->id}/messages")
@@ -89,7 +89,8 @@ class PatientMobileMessagingTest extends TestCase
         ]);
 
         $this->withToken($token)->deleteJson("$path/{$device->public_id}")
-            ->assertOk()->assertJsonPath('data.device.push_status', 'revoked');
+            ->assertOk()->assertJsonPath('data.push_status', 'revoked')
+            ->assertJsonPath('data.delivery_enabled', false);
         $subscription = PatientDeviceSubscription::withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->firstOrFail();
         $this->assertNotNull($subscription->revoked_at);
         $this->assertSame('revoked', $device->fresh()->status);
