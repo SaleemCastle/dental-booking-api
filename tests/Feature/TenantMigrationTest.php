@@ -146,6 +146,7 @@ class TenantMigrationTest extends TestCase
 
         $migration->up();
         $integrity->up();
+        $paymentLinks->up();
         $communications->up();
         $patientMobileAuth->up();
         $platformMessaging = require database_path('migrations/2026_11_11_000001_create_platform_messaging.php');
@@ -164,7 +165,6 @@ class TenantMigrationTest extends TestCase
         $patientInsurance->up();
         $availability->up();
         $reporting->up();
-        $paymentLinks->up();
 
         $tenantId = DB::table('tenants')->where('slug', Tenant::DEFAULT_SLUG)->value('id');
         foreach ($before as $table => $records) {
