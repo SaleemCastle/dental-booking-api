@@ -16,6 +16,7 @@ use App\Services\PatientApiTokenService;
 use App\Services\PatientAppointmentService;
 use App\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class PatientMobileAppointmentTest extends TestCase
@@ -79,10 +80,11 @@ class PatientMobileAppointmentTest extends TestCase
 
             return [$role];
         });
-        $this->actingAs($staff)->withHeader('X-Tenant-Id', (string) $tenant->id)
+        Sanctum::actingAs($staff);
+        $this->withHeader('X-Tenant-Id', (string) $tenant->id)
             ->getJson('/api/patient-appointment-requests?status=pending')
             ->assertOk()->assertJsonPath('data.requests.0.request_ref', $requestRef);
-        $this->actingAs($staff)->withHeader('X-Tenant-Id', (string) $tenant->id)
+        $this->withHeader('X-Tenant-Id', (string) $tenant->id)
             ->postJson("/api/patient-appointment-requests/$requestRef/review", ['decision' => 'approve'])
             ->assertOk()->assertJsonPath('data.request.status', 'approved');
         $this->assertDatabaseCount('appointment', 1);

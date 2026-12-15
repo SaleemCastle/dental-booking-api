@@ -86,6 +86,8 @@ class TenantMigrationTest extends TestCase
         }
         $patientInsurance = require database_path('migrations/2026_11_15_000001_create_patient_insurance.php');
         $patientInsurance->down();
+        $patientAppointmentSelfService = require database_path('migrations/2026_12_15_000003_create_patient_appointment_self_service.php');
+        $patientAppointmentSelfService->down();
         $patientMobileAuth = require database_path('migrations/2026_12_15_000001_create_patient_mobile_auth.php');
         $patientMobileAuth->down();
         foreach ([
@@ -143,6 +145,7 @@ class TenantMigrationTest extends TestCase
         $migration->up();
         $integrity->up();
         $patientMobileAuth->up();
+        $patientAppointmentSelfService->up();
         $charts->up();
         $plans->up();
         $documents->up();
