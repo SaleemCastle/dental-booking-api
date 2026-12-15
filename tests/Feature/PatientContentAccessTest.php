@@ -40,7 +40,7 @@ class PatientContentAccessTest extends TestCase
 
     public function test_intake_is_versioned_encrypted_idempotent_and_plan_publication_is_explicit(): void
     {
-        [$tenant, $patient, $principal, $token, $ref, $admin] = $this->patientSession();
+        [$tenant, $patient, , $token, $ref, $admin] = $this->patientSession();
         $plan = app(TenantContext::class)->run($tenant, function () use ($patient) {
             $plan = TreatmentPlan::factory()->create(['patient_id' => $patient->id, 'status' => 'active', 'title' => 'Approved restorative care', 'notes' => 'Staff-only clinical note']);
             TreatmentPlanItem::factory()->create(['treatment_plan_id' => $plan->id]);
@@ -51,7 +51,6 @@ class PatientContentAccessTest extends TestCase
             ->assertOk()->assertJsonCount(0, 'data.treatment_plans');
         Sanctum::actingAs($admin);
         $this->postJson("/api/treatment-plans/{$plan->id}/patient-publication")->assertCreated();
-        Sanctum::actingAs($principal, 'patient');
         $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/treatment-plans")
             ->assertOk()->assertJsonPath('data.treatment_plans.0.title', 'Approved restorative care')
             ->assertJsonMissingPath('data.treatment_plans.0.notes')->assertJsonMissingPath('data.treatment_plans.0.patient_id');
@@ -84,7 +83,7 @@ class PatientContentAccessTest extends TestCase
         });
         $upload = $this->postJson("/api/patients/{$patient->id}/documents", ['file' => UploadedFile::fake()->createWithContent('care-summary.pdf', $this->pdf())])
             ->assertCreated();
-        $document = PatientDocument::findOrFail($upload->json('data.document.id'));
+        $document = app(TenantContext::class)->run($tenant, fn () => PatientDocument::findOrFail($upload->json('data.document.id')));
         $grant = $this->postJson("/api/patients/{$patient->id}/documents/{$document->id}/patient-access", [
             'patient_ref' => $ref, 'expires_at' => now('UTC')->addDays(2)->toISOString(),
         ])->assertCreated()->json('data.grant.grant_ref');
