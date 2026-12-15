@@ -51,6 +51,8 @@ Configured internal billing-copy users receive internal operational copies under
 
 Consent evidence changes, operational-basis records, and captured provider/in-app decisions produce tenant-local audit entries. Audit logs contain IDs and machine-readable actions, not patient evidence or policy text. SQL guards protect consent evidence and decision snapshots from mutation and cross-tenant relationships.
 
+Patient mobile consent can be captured only through an authenticated active patient-principal link. A self decision records the linked patient; a guardian decision records the patient principal and link separately with `capture_actor_type=guardian`. The insert guard checks that the same-tenant link is active, matches the patient and principal, and retains verified, unexpired authority. Portal requests cannot supply actor IDs, timestamps, versions, or source. Patient mobile consent history omits evidence text and acknowledged wording; clinic audit access remains governed by its existing permissions.
+
 Removing a clinic member retains their global identity when consent capture, dispatch decisions or operational-basis history references it, preserving attribution after membership removal.
 
 ## Operational notices

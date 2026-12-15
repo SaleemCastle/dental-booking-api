@@ -72,6 +72,14 @@ Route::prefix('patient/v1')->group(function (): void {
 
         Route::middleware('patient.tenant')->group(function (): void {
             Route::get('patients', [\App\Http\Controllers\Api\PatientPortalController::class, 'patients']);
+            Route::prefix('patients/{patientRef}')->controller(\App\Http\Controllers\Api\PatientSelfServiceController::class)->group(function (): void {
+                Route::get('profile', 'profile')->whereUuid('patientRef');
+                Route::patch('profile', 'updateProfile')->whereUuid('patientRef');
+                Route::get('insurance', 'insurance')->whereUuid('patientRef');
+                Route::get('consents', 'consents')->whereUuid('patientRef');
+                Route::post('consents', 'recordConsent')->whereUuid('patientRef');
+                Route::post('contact-verification-requests', 'requestContactVerification')->whereUuid('patientRef');
+            });
         });
     });
 });

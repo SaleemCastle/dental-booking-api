@@ -13,5 +13,7 @@ class CommunicationConsent extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
+    protected $hidden = ['captured_by_patient_principal_id', 'captured_by_patient_link_id'];
+
     protected $casts = ['captured_at' => 'immutable_datetime', 'version' => 'integer'];
 }
