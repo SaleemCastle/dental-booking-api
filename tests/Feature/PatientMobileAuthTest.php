@@ -50,7 +50,7 @@ class PatientMobileAuthTest extends TestCase
         $this->withToken($token)->withHeader('X-Tenant-Id', (string) ($tenant->id + 1))
             ->getJson('/api/patient/v1/patients')->assertForbidden();
 
-        PatientPrincipalLink::where('patient_principal_id', $principal->id)->update([
+        PatientPrincipalLink::withoutGlobalScope('tenant')->where('patient_principal_id', $principal->id)->update([
             'status' => 'revoked', 'revoked_by_user_id' => $user->id,
             'revoked_at' => now(), 'revocation_reason' => 'clinic_revoked',
         ]);
