@@ -22,7 +22,7 @@ class PermissionSeederTest extends TestCase
         $this->seed(PermissionSeeder::class);
 
         $this->assertSame($originalIds, Permission::orderBy('slug')->pluck('id', 'slug')->all());
-        $this->assertDatabaseCount('permissions', 135);
+        $this->assertDatabaseCount('permissions', 137);
         $this->assertDatabaseHas('permissions', ['slug' => 'patient_portal.invitations.manage']);
         foreach (['patient_insurance.view', 'patient_insurance.manage', 'patient_insurance.reveal', 'insurance_documents.view', 'insurance_documents.upload', 'insurance_documents.link', 'insurance_documents.tenant_view', 'insurance_documents.tenant_upload', 'insurance_claims.view', 'insurance_claims.prepare', 'insurance_claims.submit', 'insurance_claims.responses.record', 'insurance_claims.responses.view', 'insurance_claims.appeals.manage', 'insurance_claims.appeals.view', 'insurance_claims.corrections.prepare', 'insurance_prior_authorizations.view', 'insurance_prior_authorizations.manage', 'insurance_prior_authorizations.decide', 'insurance_prior_authorizations.evidence', 'insurance_remittances.view', 'insurance_remittances.record', 'insurance_remittances.correct', 'document_holds.manage', 'document_quarantine.manage'] as $slug) {
             $this->assertDatabaseHas('permissions', ['slug' => $slug]);
@@ -65,9 +65,10 @@ class PermissionSeederTest extends TestCase
         foreach (['view', 'create', 'update'] as $action) {
             $this->assertDatabaseHas('permissions', ['slug' => 'treatment_plans.'.$action]);
         }
-        foreach (['view', 'create', 'archive', 'delete'] as $action) {
+        foreach (['view', 'create', 'archive', 'delete', 'share'] as $action) {
             $this->assertDatabaseHas('permissions', ['slug' => 'patient_documents.'.$action]);
         }
+        $this->assertDatabaseHas('permissions', ['slug' => 'patient_intake.view']);
         $this->assertDatabaseMissing('permissions', ['slug' => 'patients.delete']);
         $this->assertFalse(Permission::where('slug', 'like', '%*%')->exists());
     }
@@ -99,8 +100,8 @@ class PermissionSeederTest extends TestCase
         $this->seed(PermissionSeeder::class);
         $this->seed(PermissionSeeder::class);
 
-        $this->assertSame(80, $admin->permissions()->count());
-        $this->assertDatabaseCount('permission_role', 82);
+        $this->assertSame(82, $admin->permissions()->count());
+        $this->assertDatabaseCount('permission_role', 84);
         $this->assertFalse($admin->permissions()->where('resource', 'insurance_catalog')->exists());
         $this->assertFalse($admin->permissions()->where('resource', 'insurance_claims')->exists());
         $this->assertFalse($admin->permissions()->where('resource', 'insurance_prior_authorizations')->exists());
@@ -126,11 +127,11 @@ class PermissionSeederTest extends TestCase
         Sanctum::actingAs($user);
 
         $response = $this->getJson('/api/user')->assertOk();
-        $this->assertCount(79, $response->json('data.permissions'));
+        $this->assertCount(81, $response->json('data.permissions'));
         foreach (['appointments.create', 'appointments.update', 'patients.medical.update', 'clinical_notes.create', 'tasks.update', 'audit_logs.view'] as $slug) {
             $this->assertContains($slug, $response->json('data.permissions'));
         }
-        $catalog = $this->getJson('/api/permissions')->assertOk()->assertJsonCount(135, 'data.permissions');
+        $catalog = $this->getJson('/api/permissions')->assertOk()->assertJsonCount(137, 'data.permissions');
         $this->assertContains('appointments.create', array_column($catalog->json('data.permissions'), 'slug'));
     }
 }

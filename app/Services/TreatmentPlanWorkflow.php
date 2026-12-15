@@ -9,6 +9,7 @@ use App\Models\Patient;
 use App\Models\Treatment;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
+use App\Models\PatientTreatmentPlanPublication;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -69,6 +70,7 @@ class TreatmentPlanWorkflow
 
             $plan->fill($data);
             if ($plan->isDirty()) {
+                $this->revokePatientPublication($plan, $actor);
                 $plan->save();
                 $this->auditLogs->record('updated', 'treatment_plans', $plan->id, $actor->id);
             }
@@ -81,7 +83,12 @@ class TreatmentPlanWorkflow
     {
         Gate::forUser($actor)->authorize('update', $plan);
 
-        return DB::transaction(fn () => $this->insertItem($this->writablePlan($plan), $data, $actor), 3);
+        return DB::transaction(function () use ($plan, $data, $actor): TreatmentPlanItem {
+            $plan = $this->writablePlan($plan);
+            $this->revokePatientPublication($plan, $actor);
+
+            return $this->insertItem($plan, $data, $actor);
+        }, 3);
     }
 
     public function updateItem(TreatmentPlan $plan, TreatmentPlanItem $item, array $data, User $actor): TreatmentPlanItem
@@ -105,12 +112,66 @@ class TreatmentPlanWorkflow
             }
             $item->fill($data);
             if ($item->isDirty()) {
+                $this->revokePatientPublication($plan, $actor);
                 $item->save();
                 $this->auditLogs->record('updated', 'treatment_plan_items', $item->id, $actor->id);
             }
 
             return $item->refresh();
         }, 3);
+    }
+
+    public function publishForPatient(TreatmentPlan $plan, User $actor): PatientTreatmentPlanPublication
+    {
+        Gate::forUser($actor)->authorize('update', $plan);
+
+        return DB::transaction(function () use ($plan, $actor): PatientTreatmentPlanPublication {
+            $plan = $this->writablePatientPlan($plan);
+            if (! in_array($plan->status, ['active', 'completed'], true) || ! $plan->items()->exists()) {
+                $this->invalid('status', 'Only active or completed plans with items can be shared with the patient.');
+            }
+            $existing = PatientTreatmentPlanPublication::query()->where('treatment_plan_id', $plan->id)->whereNull('revoked_at')->lockForUpdate()->first();
+            if ($existing !== null) {
+                return $existing;
+            }
+            $version = (int) PatientTreatmentPlanPublication::query()->where('treatment_plan_id', $plan->id)->max('version') + 1;
+            $published = new PatientTreatmentPlanPublication;
+            $published->forceFill([
+                'public_id' => (string) \Illuminate\Support\Str::uuid(), 'treatment_plan_id' => $plan->id,
+                'version' => $version, 'snapshot' => [
+                    'title' => $plan->title, 'status' => $plan->status,
+                    'items' => $plan->items->map(fn (TreatmentPlanItem $item) => [
+                        'treatment' => $item->treatment_name, 'tooth_context' => $item->tooth_context,
+                        'estimated_price' => $item->estimated_price, 'sequence' => $item->sequence,
+                        'priority' => $item->priority, 'status' => $item->status,
+                    ])->values()->all(),
+                ],
+                'published_by_user_id' => $actor->id, 'published_at' => now('UTC'),
+            ])->save();
+            $this->auditLogs->record('published', 'patient_treatment_plan_publications', $published->id, $actor->id);
+
+            return $published;
+        }, 3);
+    }
+
+    public function revokePatientPublication(TreatmentPlan $plan, User $actor): void
+    {
+        Gate::forUser($actor)->authorize('update', $plan);
+        DB::transaction(function () use ($plan, $actor): void {
+            $publication = PatientTreatmentPlanPublication::query()->where('treatment_plan_id', $plan->id)->whereNull('revoked_at')->lockForUpdate()->first();
+            if ($publication === null) {
+                return;
+            }
+            $publication->forceFill(['revoked_at' => now('UTC'), 'revoked_by_user_id' => $actor->id])->save();
+            $this->auditLogs->record('revoked', 'patient_treatment_plan_publications', $publication->id, $actor->id);
+        });
+    }
+
+    private function writablePatientPlan(TreatmentPlan $plan): TreatmentPlan
+    {
+        $this->writablePatient($plan->patient_id);
+
+        return TreatmentPlan::query()->with('items')->lockForUpdate()->findOrFail($plan->id);
     }
 
     private function insertItem(TreatmentPlan $plan, array $data, User $actor, string $prefix = ''): TreatmentPlanItem

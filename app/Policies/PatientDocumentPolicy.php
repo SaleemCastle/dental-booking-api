@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Documents\DocumentProtection;
 use App\Models\PatientDocument;
+use App\Models\Role;
 use App\Models\User;
 
 class PatientDocumentPolicy
@@ -50,5 +51,11 @@ class PatientDocumentPolicy
     public function quarantine(User $user, PatientDocument $document): bool
     {
         return $user->hasPermission('document_quarantine.manage') && $this->view($user, $document);
+    }
+
+    public function share(User $user, PatientDocument $document): bool
+    {
+        return $user->hasRole(Role::ADMIN) && $user->hasPermission('patient_documents.share')
+            && $user->isMemberOfCurrentTenant() && (int) $document->tenant_id === app(\App\Tenancy\TenantContext::class)->id();
     }
 }

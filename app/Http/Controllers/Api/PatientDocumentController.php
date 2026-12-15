@@ -7,6 +7,7 @@ use App\Http\Requests\StorePatientDocumentRequest;
 use App\Http\Resources\PatientDocumentResource;
 use App\Models\Patient;
 use App\Models\PatientDocument;
+use App\Models\PatientDocumentAccessGrant;
 use App\Services\AuditLogService;
 use App\Services\PatientDocumentWorkflow;
 use App\Support\ApiResponse;
@@ -90,5 +91,21 @@ class PatientDocumentController extends Controller
         $workflow->delete($patient, $document, $request->user());
 
         return ApiResponse::success(message: 'Patient document deleted.')->header('Cache-Control', 'private, no-store');
+    }
+
+    public function grantPatientAccess(Request $request, Patient $patient, PatientDocument $document, \App\Services\PatientDocumentAccessWorkflow $workflow)
+    {
+        $grant = $workflow->grant($patient, $document, $request->all(), $request->user());
+
+        return ApiResponse::success(['grant' => [
+            'grant_ref' => $grant->public_id, 'expires_at' => $grant->expires_at?->toISOString(),
+        ]], 'Patient document access granted.', 201)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function revokePatientAccess(Request $request, Patient $patient, PatientDocument $document, PatientDocumentAccessGrant $grant, \App\Services\PatientDocumentAccessWorkflow $workflow)
+    {
+        $workflow->revoke($patient, $document, $grant, $request->user());
+
+        return ApiResponse::success(message: 'Patient document access revoked.')->header('Cache-Control', 'private, no-store');
     }
 }

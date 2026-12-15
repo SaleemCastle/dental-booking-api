@@ -10,6 +10,7 @@ use App\Models\Appointment;
 use App\Models\ClinicalNote;
 use App\Models\Patient;
 use App\Models\PatientDocument;
+use App\Models\PatientDocumentAccessGrant;
 use App\Models\User;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +90,7 @@ class PatientDocumentWorkflow
             $this->protection->assertReadable($document);
             if ($document->archived_at === null) {
                 $document->forceFill(['archived_at' => now('UTC'), 'archived_by_user_id' => $actor->id])->save();
+                $this->revokePatientGrants($document, $actor);
                 $this->auditLogs->record('archived', 'patient_documents', $document->id, $actor->id);
             }
 
@@ -110,6 +112,7 @@ class PatientDocumentWorkflow
                 }
                 if (! $document->trashed()) {
                     $document->forceFill(['deleted_by_user_id' => $actor->id, 'deleted_at' => now('UTC')])->save();
+                    $this->revokePatientGrants($document, $actor);
                     $this->auditLogs->record('deleted', 'patient_documents', $document->id, $actor->id);
                 }
                 $state = DB::table('document_protections')->where('version_id', $this->protection->version($document)->id)->value('purge_state');
@@ -224,5 +227,14 @@ class PatientDocumentWorkflow
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+    }
+
+    private function revokePatientGrants(PatientDocument $document, User $actor): void
+    {
+        PatientDocumentAccessGrant::query()->where('patient_document_id', $document->id)->whereNull('revoked_at')
+            ->lockForUpdate()->get()->each(function (PatientDocumentAccessGrant $grant) use ($actor): void {
+                $grant->forceFill(['revoked_at' => now('UTC'), 'revoked_by_user_id' => $actor->id])->save();
+                $this->auditLogs->record('revoked', 'patient_document_access_grants', $grant->id, $actor->id);
+            });
     }
 }
