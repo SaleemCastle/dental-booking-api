@@ -5,6 +5,8 @@ namespace Tests\Feature\Api;
 use App\Models\CommunicationConsent;
 use App\Models\CommunicationConsentDecision;
 use App\Models\Patient;
+use App\Models\PatientPrincipal;
+use App\Models\PatientPrincipalLink;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Tenant;
@@ -225,8 +227,23 @@ class CommunicationConsentApiTest extends TestCase
 
     public function test_future_patient_actor_storage_cannot_attribute_another_patients_consent(): void
     {
+        $principal = new PatientPrincipal;
+        $principal->email = fake()->unique()->safeEmail();
+        $principal->password = 'Correct-password-123';
+        $principal->status = 'active';
+        $principal->email_verified_at = now();
+        $principal->save();
+        $link = PatientPrincipalLink::create([
+            'public_id' => (string) \Illuminate\Support\Str::uuid(),
+            'tenant_id' => $this->patient->tenant_id,
+            'patient_id' => $this->patient->id,
+            'patient_principal_id' => $principal->id,
+            'relationship_type' => 'self', 'status' => 'active',
+            'verification_method' => 'in_person', 'verified_by_user_id' => $this->staff->id, 'verified_at' => now(),
+        ]);
         $data = [...$this->evidence(), 'patient_id' => $this->patient->id, 'capture_actor_type' => 'patient',
-            'captured_by_patient_id' => $this->patient->id, 'source' => 'patient_portal', 'captured_at' => now('UTC'), 'version' => 1];
+            'captured_by_patient_id' => $this->patient->id, 'captured_by_patient_principal_id' => $principal->id,
+            'captured_by_patient_link_id' => $link->id, 'source' => 'patient_portal', 'captured_at' => now('UTC'), 'version' => 1];
         $record = CommunicationConsent::create($data);
         $this->assertSame('patient', $record->capture_actor_type);
         $this->assertNull($record->captured_by);
