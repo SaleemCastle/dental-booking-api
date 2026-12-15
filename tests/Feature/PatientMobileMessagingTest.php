@@ -109,7 +109,10 @@ class PatientMobileMessagingTest extends TestCase
         [$tenant, $patient, $principal, $token, $ref, $link, , $thread] = $this->patientSession(relationship: 'guardian');
         $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/conversations/{$thread->id}")
             ->assertOk()->assertJsonPath('data.thread.thread_id', $thread->id);
-        app(TenantContext::class)->run($tenant, fn () => PatientPrincipalLink::query()->whereKey($link->id)->update(['status' => 'revoked', 'revoked_at' => now('UTC')]));
+        app(TenantContext::class)->run($tenant, fn () => PatientPrincipalLink::query()->whereKey($link->id)->update([
+            'status' => 'revoked', 'revoked_at' => now('UTC'), 'revoked_by_user_id' => $link->verified_by_user_id,
+            'revocation_reason' => 'clinic_revoked',
+        ]));
         $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/conversations/{$thread->id}")->assertNotFound();
     }
 
