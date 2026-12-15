@@ -28,6 +28,18 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('patient-auth', function (Request $request) {
+            $identity = $request->input('email');
+            $identityKey = is_string($identity)
+                ? hash_hmac('sha256', strtolower(trim($identity)), (string) config('app.key'))
+                : 'none';
+
+            return [
+                Limit::perMinute(max(1, (int) config('patient_portal.auth_throttle_per_minute', 5)))->by('patient-auth-ip:'.$request->ip()),
+                Limit::perMinute(max(1, (int) config('patient_portal.auth_throttle_per_minute', 5)))->by('patient-auth-identity:'.$identityKey),
+            ];
+        });
+
         $this->routes(function () {
             // Provider callbacks use signatures, without browser sessions, CSRF or per-user API throttles.
             Route::post('api/webhooks/handypay/{endpoint}', \App\Http\Controllers\Api\PaymentWebhookController::class)

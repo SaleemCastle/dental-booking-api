@@ -70,8 +70,8 @@ class RoleSeederTest extends TestCase
 
         $this->assertTrue($user->hasRole(Role::ADMIN));
         $this->assertSame(1, $user->roles()->where('slug', Role::ADMIN)->count());
-        $this->assertSame(134, Permission::count());
-        $this->assertCount(78, $user->permissionSlugs());
+        $this->assertSame(135, Permission::count());
+        $this->assertCount(79, $user->permissionSlugs());
         $this->assertContains('appointments.create', $user->permissionSlugs());
         $this->assertContains('appointments.update', $user->permissionSlugs());
     }

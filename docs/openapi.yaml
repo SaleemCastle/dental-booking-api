@@ -10,6 +10,7 @@ security:
   - sanctumBearer: []
 tags:
   - name: Auth
+  - name: Patient Mobile Auth
   - name: Health
   - name: Dashboard
   - name: Patients
@@ -45,6 +46,182 @@ tags:
   - name: Communication Consent
   - name: Communication Governance
 paths:
+  /api/patient/v1/auth/enrollment/claim:
+    post:
+      tags: [Patient Mobile Auth]
+      summary: Claim a clinic issued, one time enrollment invitation
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password, password_confirmation]
+              properties:
+                token: { type: string, minLength: 64, maxLength: 64 }
+                password: { type: string, minLength: 12, description: Must include letters and numbers. }
+                password_confirmation: { type: string }
+                device_name: { type: string, maxLength: 80 }
+      responses:
+        "201": { description: Patient bearer session and verified relationship summary. }
+        "422": { description: "Invalid or expired invitation, or invalid input." }
+        "429": { description: Per-IP and per-identity throttle exceeded. }
+  /api/patient/v1/auth/sessions:
+    post:
+      tags: [Patient Mobile Auth]
+      summary: Sign in to patient mobile API
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                device_name: { type: string, maxLength: 80 }
+      responses:
+        "201": { description: Opaque patient bearer session. }
+        "401": { description: Generic invalid credential response for all ineligible identities. }
+        "429": { description: Per-IP and per-identity throttle exceeded. }
+    get:
+      tags: [Patient Mobile Auth]
+      summary: List active sessions for the authenticated patient
+      security: [{ patientBearer: [] }]
+      responses:
+        "200": { description: "Active sessions, without bearer secrets." }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/patient/v1/auth/sessions/rotate:
+    post:
+      tags: [Patient Mobile Auth]
+      summary: Rotate the current patient bearer token
+      security: [{ patientBearer: [] }]
+      responses:
+        "200": { description: Replacement token; prior token is revoked. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/patient/v1/auth/sessions/current:
+    delete:
+      tags: [Patient Mobile Auth]
+      summary: Revoke the current patient session
+      security: [{ patientBearer: [] }]
+      responses:
+        "200": { description: Current session revoked. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/patient/v1/auth/sessions/{session}:
+    parameters:
+      - { name: session, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [Patient Mobile Auth]
+      summary: Revoke a named patient device session
+      security: [{ patientBearer: [] }]
+      responses:
+        "200": { description: Session revoked. }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/patient/v1/auth/password-reset:
+    post:
+      tags: [Patient Mobile Auth]
+      summary: Request patient account recovery
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties: { email: { type: string, format: email } }
+      responses:
+        "202": { description: Generic response whether or not delivery is configured or the identity exists. }
+        "429": { description: Per-IP and per-identity throttle exceeded. }
+  /api/patient/v1/auth/password-reset/confirm:
+    post:
+      tags: [Patient Mobile Auth]
+      summary: Complete patient account recovery and revoke all existing sessions
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, token, password, password_confirmation]
+              properties:
+                email: { type: string, format: email }
+                token: { type: string, minLength: 64, maxLength: 64 }
+                password: { type: string, minLength: 12 }
+                password_confirmation: { type: string }
+      responses:
+        "200": { description: Password reset and all sessions revoked. }
+        "422": { description: Invalid or expired reset token. }
+  /api/patient/v1/me:
+    get:
+      tags: [Patient Mobile Auth]
+      summary: Retrieve authenticated patient principal
+      security: [{ patientBearer: [] }]
+      responses:
+        "200": { description: Patient identity only. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+  /api/patient/v1/clinics:
+    get:
+      tags: [Patient Mobile Auth]
+      summary: List clinics with active verified relationships
+      security: [{ patientBearer: [] }]
+      responses:
+        "200": { description: Authorized clinic selectors. }
+  /api/patient/v1/patients:
+    get:
+      tags: [Patient Mobile Auth]
+      summary: List patient records linked to the selected authorized clinic
+      description: Requires X-Tenant-Id if linked to multiple clinics. Tenant and patient scope cannot be supplied in request data.
+      security: [{ patientBearer: [] }]
+      parameters:
+        - { name: X-Tenant-Id, in: header, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200": { description: Minimal patient identity and opaque relationship reference. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { description: Clinic selection is missing or supplied scope fields are prohibited. }
+  /api/patients/{patient}/portal-invitations:
+    parameters:
+      - { name: patient, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [Patients]
+      summary: Create a verified patient or guardian enrollment invitation
+      description: Clinic staff with patient_portal.invitations.manage must verify the contact and, for guardians, authority through an allowed clinic workflow. Delivery requires explicit provider configuration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, relationship_type, verification_method]
+              properties:
+                email: { type: string, format: email }
+                relationship_type: { type: string, enum: [self, guardian] }
+                verification_method: { type: string, enum: [in_person, verified_callback] }
+                authority_type: { type: string, enum: [parent, legal_guardian, court_order, other] }
+                authority_reference: { type: string, minLength: 3, maxLength: 255 }
+                authority_verification_method: { type: string, enum: [in_person, document_review, verified_callback] }
+                authority_expires_at: { type: string, format: date-time, nullable: true }
+      responses:
+        "202": { description: Invitation accepted for delivery; raw token is never returned. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { description: Patient portal delivery is not configured. }
+  /api/patients/{patient}/portal-links/{link}/revoke:
+    post:
+      tags: [Patients]
+      summary: Revoke a patient or guardian clinic relationship
+      parameters:
+        - { name: patient, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: link, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Relationship revoked and clinic audit recorded. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/platform/tenants:
     get:
       tags: [Platform Tenants]
@@ -4438,6 +4615,10 @@ components:
       type: http
       scheme: bearer
       bearerFormat: Sanctum token
+    patientBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Opaque patient session token
     sanctumCookie:
       type: apiKey
       in: cookie

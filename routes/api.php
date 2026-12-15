@@ -54,6 +54,28 @@ Route::get('health', function (Request $request) {
 
 Route::post('auth/token', [TokenController::class, 'store']);
 
+Route::prefix('patient/v1')->group(function (): void {
+    Route::middleware('throttle:patient-auth')->group(function (): void {
+        Route::post('auth/enrollment/claim', [\App\Http\Controllers\Api\PatientAuthController::class, 'claimEnrollment']);
+        Route::post('auth/sessions', [\App\Http\Controllers\Api\PatientAuthController::class, 'createSession']);
+        Route::post('auth/password-reset', [\App\Http\Controllers\Api\PatientAuthController::class, 'requestPasswordReset']);
+        Route::post('auth/password-reset/confirm', [\App\Http\Controllers\Api\PatientAuthController::class, 'confirmPasswordReset']);
+    });
+
+    Route::middleware('auth:patient')->group(function (): void {
+        Route::get('me', [\App\Http\Controllers\Api\PatientPortalController::class, 'me']);
+        Route::get('clinics', [\App\Http\Controllers\Api\PatientPortalController::class, 'clinics']);
+        Route::get('auth/sessions', [\App\Http\Controllers\Api\PatientSessionController::class, 'index']);
+        Route::post('auth/sessions/rotate', [\App\Http\Controllers\Api\PatientSessionController::class, 'rotate']);
+        Route::delete('auth/sessions/current', [\App\Http\Controllers\Api\PatientSessionController::class, 'destroyCurrent']);
+        Route::delete('auth/sessions/{session}', [\App\Http\Controllers\Api\PatientSessionController::class, 'destroy'])->whereUuid('session');
+
+        Route::middleware('patient.tenant')->group(function (): void {
+            Route::get('patients', [\App\Http\Controllers\Api\PatientPortalController::class, 'patients']);
+        });
+    });
+});
+
 Route::prefix('platform')->middleware(['auth:sanctum', \App\Http\Middleware\RequirePlatformOperator::class])->group(function () {
     Route::get('tenants', [\App\Http\Controllers\Api\PlatformTenantController::class, 'index']);
     Route::post('tenants', [\App\Http\Controllers\Api\PlatformTenantController::class, 'store']);
@@ -68,6 +90,8 @@ Route::middleware('auth:sanctum')->get('tenants', function (Request $request) {
 Route::middleware('auth:sanctum')->delete('auth/token', [TokenController::class, 'destroy']);
 
 Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
+    Route::post('patients/{patient}/portal-invitations', [\App\Http\Controllers\Api\PatientPortalInvitationController::class, 'store'])->whereNumber('patient');
+    Route::post('patients/{patient}/portal-links/{link}/revoke', [\App\Http\Controllers\Api\PatientPortalInvitationController::class, 'revoke'])->whereNumber('patient')->whereUuid('link');
     Route::prefix('staff-notifications')->controller(\App\Http\Controllers\Api\StaffNotificationController::class)->group(function () {
         Route::get('/', 'index');
         Route::get('unread-count', 'unreadCount');

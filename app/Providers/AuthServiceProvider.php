@@ -40,6 +40,7 @@ use App\Tenancy\TenantContext;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 class AuthServiceProvider extends ServiceProvider
@@ -74,6 +75,14 @@ class AuthServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerPolicies();
+
+        Auth::extend('patient-token', function ($app, string $name, array $config): \Illuminate\Contracts\Auth\Guard {
+            return new \App\Auth\PatientRequestGuard(
+                fn ($request) => app(\App\Auth\PatientTokenAuthenticator::class)->authenticate($request),
+                $app['request'],
+                $app['auth']->createUserProvider($config['provider'] ?? null),
+            );
+        });
 
         Gate::before(function (User $user, string $ability, mixed $arguments = null) {
             $resource = is_array($arguments) ? ($arguments[0] ?? null) : $arguments;

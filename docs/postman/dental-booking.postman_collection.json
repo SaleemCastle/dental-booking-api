@@ -408,6 +408,798 @@
             ]
         },
         {
+            "name": "Patient Mobile Auth",
+            "item": [
+                {
+                    "name": "POST Claim a clinic issued, one time enrollment invitation",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/auth/enrollment/claim",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "auth",
+                                "enrollment",
+                                "claim"
+                            ],
+                            "query": []
+                        },
+                        "description": "POST /api/patient/v1/auth/enrollment/claim\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"token\": \"Postman test data\",\n    \"password\": \"Postman test data\",\n    \"password_confirmation\": \"Postman test data\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "POST Sign in to patient mobile API",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/auth/sessions",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "auth",
+                                "sessions"
+                            ],
+                            "query": []
+                        },
+                        "description": "POST /api/patient/v1/auth/sessions\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"{{sample_email}}\",\n    \"password\": \"Postman test data\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "GET List active sessions for the authenticated patient",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/auth/sessions",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "auth",
+                                "sessions"
+                            ],
+                            "query": []
+                        },
+                        "description": "GET /api/patient/v1/auth/sessions\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "POST Rotate the current patient bearer token",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/auth/sessions/rotate",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "auth",
+                                "sessions",
+                                "rotate"
+                            ],
+                            "query": []
+                        },
+                        "description": "POST /api/patient/v1/auth/sessions/rotate\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "DELETE Revoke the current patient session",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/auth/sessions/current",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "auth",
+                                "sessions",
+                                "current"
+                            ],
+                            "query": []
+                        },
+                        "description": "DELETE /api/patient/v1/auth/sessions/current\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "DELETE Revoke a named patient device session",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/auth/sessions/{{session_id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "auth",
+                                "sessions",
+                                "{{session_id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "DELETE /api/patient/v1/auth/sessions/{session}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "POST Request patient account recovery",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/auth/password-reset",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "auth",
+                                "password-reset"
+                            ],
+                            "query": []
+                        },
+                        "description": "POST /api/patient/v1/auth/password-reset\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"{{sample_email}}\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "POST Complete patient account recovery and revoke all existing sessions",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/auth/password-reset/confirm",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "auth",
+                                "password-reset",
+                                "confirm"
+                            ],
+                            "query": []
+                        },
+                        "description": "POST /api/patient/v1/auth/password-reset/confirm\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"{{sample_email}}\",\n    \"token\": \"Postman test data\",\n    \"password\": \"Postman test data\",\n    \"password_confirmation\": \"Postman test data\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "GET Retrieve authenticated patient principal",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/me",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "me"
+                            ],
+                            "query": []
+                        },
+                        "description": "GET /api/patient/v1/me\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "GET List clinics with active verified relationships",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/clinics",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "clinics"
+                            ],
+                            "query": []
+                        },
+                        "description": "GET /api/patient/v1/clinics\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "GET List patient records linked to the selected authorized clinic",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "",
+                                "disabled": true
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patient/v1/patients",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patient",
+                                "v1",
+                                "patients"
+                            ],
+                            "query": []
+                        },
+                        "description": "Requires X-Tenant-Id if linked to multiple clinics. Tenant and patient scope cannot be supplied in request data.\n\nGET /api/patient/v1/patients\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "Patients",
+            "item": [
+                {
+                    "name": "POST Create a verified patient or guardian enrollment invitation",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients/{{patient_id}}/portal-invitations",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}",
+                                "portal-invitations"
+                            ],
+                            "query": []
+                        },
+                        "description": "Clinic staff with patient_portal.invitations.manage must verify the contact and, for guardians, authority through an allowed clinic workflow. Delivery requires explicit provider configuration.\n\nPOST /api/patients/{patient}/portal-invitations\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"{{sample_email}}\",\n    \"relationship_type\": \"self\",\n    \"verification_method\": \"in_person\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "POST Revoke a patient or guardian clinic relationship",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients/{{patient_id}}/portal-links/{{link_id}}/revoke",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}",
+                                "portal-links",
+                                "{{link_id}}",
+                                "revoke"
+                            ],
+                            "query": []
+                        },
+                        "description": "POST /api/patients/{patient}/portal-links/{link}/revoke\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "GET List patients",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients?page=1&per_page=15",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients"
+                            ],
+                            "query": [
+                                {
+                                    "key": "archived",
+                                    "value": "without",
+                                    "disabled": true,
+                                    "description": "Filter archived patients. Defaults to active patients only."
+                                },
+                                {
+                                    "key": "search",
+                                    "value": "Jane Doe",
+                                    "disabled": true,
+                                    "description": "Search by patient id, first name, last name, address/location text, notes, or emergency contact details."
+                                },
+                                {
+                                    "key": "page",
+                                    "value": "1",
+                                    "disabled": false,
+                                    "description": "Optional filter; enable its checkbox to send it."
+                                },
+                                {
+                                    "key": "per_page",
+                                    "value": "15",
+                                    "disabled": false,
+                                    "description": "Optional filter; enable its checkbox to send it."
+                                }
+                            ]
+                        },
+                        "description": "GET /api/patients\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "POST Create patient",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients"
+                            ],
+                            "query": []
+                        },
+                        "description": "POST /api/patients\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"firstName\": \"Jane\",\n    \"lastName\": \"Doe\",\n    \"appointments\": \"Cleaning\",\n    \"sex\": \"Female\",\n    \"streetAddress\": \"123 Main Street\",\n    \"town\": \"Midtown\",\n    \"city\": \"Bogota\",\n    \"notes\": \"Prefers morning appointments.\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "GET Get patient",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients/{{patient_id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "GET /api/patients/{patient}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "PATCH Update patient",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients/{{patient_id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Requires patients.update for demographics, contact, appointment context, and notes fields. Requires patients.medical.update for allergies, medications, and medical_alerts.\n\nPATCH /api/patients/{patient}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"notes\": \"Postman updated test data\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "PUT Update patient",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients/{{patient_id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Requires patients.update for demographics, contact, appointment context, and notes fields. Requires patients.medical.update for allergies, medications, and medical_alerts.\n\nPUT /api/patients/{patient}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"notes\": \"Postman updated test data\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "DELETE Archive patient",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients/{{patient_id}}",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}"
+                            ],
+                            "query": []
+                        },
+                        "description": "Requires patients.archive. Archives the patient record without hard-deleting it, preserving linked appointments, clinical notes, invoices, and other history.\n\nDELETE /api/patients/{patient}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "PUT Legacy patient update endpoint",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients/{{patient_id}}/update",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}",
+                                "update"
+                            ],
+                            "query": []
+                        },
+                        "description": "PUT /api/patients/{patient}/update\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"notes\": \"Postman updated test data\"\n}\n",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "DELETE Legacy patient archive endpoint",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-Id",
+                                "value": "",
+                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
+                                "disabled": true
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/patients/{{patient_id}}/delete",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}",
+                                "delete"
+                            ],
+                            "query": []
+                        },
+                        "description": "Legacy route retained for compatibility. It archives the patient and does not hard-delete the record.\n\nDELETE /api/patients/{patient}/delete\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
             "name": "Platform Tenants",
             "item": [
                 {
@@ -4115,344 +4907,6 @@
                             "query": []
                         },
                         "description": "GET /api/dashboard/summary\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
-                    },
-                    "response": []
-                }
-            ]
-        },
-        {
-            "name": "Patients",
-            "item": [
-                {
-                    "name": "GET List patients",
-                    "request": {
-                        "method": "GET",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "X-Tenant-Id",
-                                "value": "",
-                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
-                                "disabled": true
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/api/patients?page=1&per_page=15",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "patients"
-                            ],
-                            "query": [
-                                {
-                                    "key": "archived",
-                                    "value": "without",
-                                    "disabled": true,
-                                    "description": "Filter archived patients. Defaults to active patients only."
-                                },
-                                {
-                                    "key": "search",
-                                    "value": "Jane Doe",
-                                    "disabled": true,
-                                    "description": "Search by patient id, first name, last name, address/location text, notes, or emergency contact details."
-                                },
-                                {
-                                    "key": "page",
-                                    "value": "1",
-                                    "disabled": false,
-                                    "description": "Optional filter; enable its checkbox to send it."
-                                },
-                                {
-                                    "key": "per_page",
-                                    "value": "15",
-                                    "disabled": false,
-                                    "description": "Optional filter; enable its checkbox to send it."
-                                }
-                            ]
-                        },
-                        "description": "GET /api/patients\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
-                    },
-                    "response": []
-                },
-                {
-                    "name": "POST Create patient",
-                    "request": {
-                        "method": "POST",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "X-Tenant-Id",
-                                "value": "",
-                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
-                                "disabled": true
-                            },
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/api/patients",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "patients"
-                            ],
-                            "query": []
-                        },
-                        "description": "POST /api/patients\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"firstName\": \"Jane\",\n    \"lastName\": \"Doe\",\n    \"appointments\": \"Cleaning\",\n    \"sex\": \"Female\",\n    \"streetAddress\": \"123 Main Street\",\n    \"town\": \"Midtown\",\n    \"city\": \"Bogota\",\n    \"notes\": \"Prefers morning appointments.\"\n}\n",
-                            "options": {
-                                "raw": {
-                                    "language": "json"
-                                }
-                            }
-                        }
-                    },
-                    "response": []
-                },
-                {
-                    "name": "GET Get patient",
-                    "request": {
-                        "method": "GET",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "X-Tenant-Id",
-                                "value": "",
-                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
-                                "disabled": true
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/api/patients/{{patient_id}}",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "patients",
-                                "{{patient_id}}"
-                            ],
-                            "query": []
-                        },
-                        "description": "GET /api/patients/{patient}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
-                    },
-                    "response": []
-                },
-                {
-                    "name": "PATCH Update patient",
-                    "request": {
-                        "method": "PATCH",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "X-Tenant-Id",
-                                "value": "",
-                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
-                                "disabled": true
-                            },
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/api/patients/{{patient_id}}",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "patients",
-                                "{{patient_id}}"
-                            ],
-                            "query": []
-                        },
-                        "description": "Requires patients.update for demographics, contact, appointment context, and notes fields. Requires patients.medical.update for allergies, medications, and medical_alerts.\n\nPATCH /api/patients/{patient}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"notes\": \"Postman updated test data\"\n}\n",
-                            "options": {
-                                "raw": {
-                                    "language": "json"
-                                }
-                            }
-                        }
-                    },
-                    "response": []
-                },
-                {
-                    "name": "PUT Update patient",
-                    "request": {
-                        "method": "PUT",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "X-Tenant-Id",
-                                "value": "",
-                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
-                                "disabled": true
-                            },
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/api/patients/{{patient_id}}",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "patients",
-                                "{{patient_id}}"
-                            ],
-                            "query": []
-                        },
-                        "description": "Requires patients.update for demographics, contact, appointment context, and notes fields. Requires patients.medical.update for allergies, medications, and medical_alerts.\n\nPUT /api/patients/{patient}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"notes\": \"Postman updated test data\"\n}\n",
-                            "options": {
-                                "raw": {
-                                    "language": "json"
-                                }
-                            }
-                        }
-                    },
-                    "response": []
-                },
-                {
-                    "name": "DELETE Archive patient",
-                    "request": {
-                        "method": "DELETE",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "X-Tenant-Id",
-                                "value": "",
-                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
-                                "disabled": true
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/api/patients/{{patient_id}}",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "patients",
-                                "{{patient_id}}"
-                            ],
-                            "query": []
-                        },
-                        "description": "Requires patients.archive. Archives the patient record without hard-deleting it, preserving linked appointments, clinical notes, invoices, and other history.\n\nDELETE /api/patients/{patient}\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
-                    },
-                    "response": []
-                },
-                {
-                    "name": "PUT Legacy patient update endpoint",
-                    "request": {
-                        "method": "PUT",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "X-Tenant-Id",
-                                "value": "",
-                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
-                                "disabled": true
-                            },
-                            {
-                                "key": "Content-Type",
-                                "value": "application/json"
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/api/patients/{{patient_id}}/update",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "patients",
-                                "{{patient_id}}",
-                                "update"
-                            ],
-                            "query": []
-                        },
-                        "description": "PUT /api/patients/{patient}/update\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically.",
-                        "body": {
-                            "mode": "raw",
-                            "raw": "{\n    \"notes\": \"Postman updated test data\"\n}\n",
-                            "options": {
-                                "raw": {
-                                    "language": "json"
-                                }
-                            }
-                        }
-                    },
-                    "response": []
-                },
-                {
-                    "name": "DELETE Legacy patient archive endpoint",
-                    "request": {
-                        "method": "DELETE",
-                        "header": [
-                            {
-                                "key": "Accept",
-                                "value": "application/json"
-                            },
-                            {
-                                "key": "X-Tenant-Id",
-                                "value": "",
-                                "description": "Select an active clinic membership. Omit for default-clinic. Does not confer membership or bypass authorization.",
-                                "disabled": true
-                            }
-                        ],
-                        "url": {
-                            "raw": "{{base_url}}/api/patients/{{patient_id}}/delete",
-                            "host": [
-                                "{{base_url}}"
-                            ],
-                            "path": [
-                                "api",
-                                "patients",
-                                "{{patient_id}}",
-                                "delete"
-                            ],
-                            "query": []
-                        },
-                        "description": "Legacy route retained for compatibility. It archives the patient and does not hard-delete the record.\n\nDELETE /api/patients/{patient}/delete\nDomain writes require allow_writes=true. Missing required variables skip requests rather than selecting real records automatically."
                     },
                     "response": []
                 }
@@ -10420,6 +10874,21 @@
             "type": "string"
         },
         {
+            "key": "session_id",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "patient_id",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "link_id",
+            "value": "",
+            "type": "string"
+        },
+        {
             "key": "provisioning_key",
             "value": "",
             "type": "string"
@@ -10436,11 +10905,6 @@
         },
         {
             "key": "clinic_admin_email",
-            "value": "",
-            "type": "string"
-        },
-        {
-            "key": "patient_id",
             "value": "",
             "type": "string"
         },

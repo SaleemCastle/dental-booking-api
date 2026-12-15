@@ -65,6 +65,7 @@ class Kernel extends HttpKernel
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \App\Http\Middleware\EnsureEmailIsVerified::class,
         'tenant' => \App\Http\Middleware\ResolveTenant::class,
+        'patient.tenant' => \App\Http\Middleware\ResolvePatientTenant::class,
     ];
 
     protected $middlewarePriority = [
