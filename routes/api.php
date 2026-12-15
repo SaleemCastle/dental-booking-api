@@ -84,6 +84,12 @@ Route::prefix('patient/v1')->group(function (): void {
                 Route::get('practitioners', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'practitioners'])->whereUuid('patientRef');
                 Route::post('appointment-requests', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'store'])->whereUuid('patientRef')->middleware('throttle:20,1');
                 Route::get('appointment-requests', [\App\Http\Controllers\Api\PatientAppointmentController::class, 'requests'])->whereUuid('patientRef');
+                Route::get('conversations', [\App\Http\Controllers\Api\PatientConversationController::class, 'index'])->whereUuid('patientRef');
+                Route::get('conversations/{thread}', [\App\Http\Controllers\Api\PatientConversationController::class, 'show'])->whereUuid('patientRef')->whereNumber('thread');
+                Route::get('conversations/{thread}/messages', [\App\Http\Controllers\Api\PatientConversationController::class, 'messages'])->whereUuid('patientRef')->whereNumber('thread');
+                Route::post('conversations/{thread}/messages', [\App\Http\Controllers\Api\PatientConversationController::class, 'send'])->whereUuid('patientRef')->whereNumber('thread')->middleware('throttle:30,1');
+                Route::post('devices', [\App\Http\Controllers\Api\PatientConversationController::class, 'registerDevice'])->whereUuid('patientRef')->middleware('throttle:10,1');
+                Route::delete('devices/{deviceRef}', [\App\Http\Controllers\Api\PatientConversationController::class, 'revokeDevice'])->whereUuid('patientRef')->whereUuid('deviceRef');
             });
         });
     });

@@ -86,6 +86,8 @@ class TenantMigrationTest extends TestCase
         }
         $patientInsurance = require database_path('migrations/2026_11_15_000001_create_patient_insurance.php');
         $patientInsurance->down();
+        $patientMessaging = require database_path('migrations/2026_12_15_000004_add_patient_conversations_and_device_push.php');
+        $patientMessaging->down();
         $patientAppointmentSelfService = require database_path('migrations/2026_12_15_000003_create_patient_appointment_self_service.php');
         $patientAppointmentSelfService->down();
         $patientMobileAuth = require database_path('migrations/2026_12_15_000001_create_patient_mobile_auth.php');
@@ -144,8 +146,17 @@ class TenantMigrationTest extends TestCase
 
         $migration->up();
         $integrity->up();
+        $paymentLinks->up();
+        $communications->up();
         $patientMobileAuth->up();
+        $platformMessaging = require database_path('migrations/2026_11_11_000001_create_platform_messaging.php');
+        $platformMessaging->up();
+        $communicationConsentHistory = require database_path('migrations/2026_11_11_000002_create_communication_consent_history.php');
+        $communicationConsentHistory->up();
+        $communicationGovernance = require database_path('migrations/2026_11_12_000001_add_communication_governance.php');
+        $communicationGovernance->up();
         $patientAppointmentSelfService->up();
+        $patientMessaging->up();
         $charts->up();
         $plans->up();
         $documents->up();
@@ -154,7 +165,6 @@ class TenantMigrationTest extends TestCase
         $patientInsurance->up();
         $availability->up();
         $reporting->up();
-        $paymentLinks->up();
 
         $tenantId = DB::table('tenants')->where('slug', Tenant::DEFAULT_SLUG)->value('id');
         foreach ($before as $table => $records) {
@@ -175,7 +185,6 @@ class TenantMigrationTest extends TestCase
         config(['billing.legacy_currency' => 'USD']);
         $billing->up();
         $reconciliation->up();
-        $communications->up();
         $operations->up();
     }
 

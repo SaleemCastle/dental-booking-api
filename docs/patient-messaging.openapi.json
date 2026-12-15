@@ -1,0 +1,63 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Patient conversations and device registration",
+    "version": "1.0.0",
+    "description": "Additive patient-principal API. Tenant and patient authority come from authenticated principal relationships, never caller-supplied identifiers. Push delivery is deferred until an approved provider and credentials are configured."
+  },
+  "servers": [{ "url": "/api" }],
+  "security": [{ "PatientBearer": [] }],
+  "paths": {
+    "/patient/v1/patients/{patientRef}/conversations": {
+      "get": {
+        "summary": "List conversations for the authenticated patient relationship",
+        "parameters": [{ "$ref": "#/components/parameters/PatientRef" }, { "$ref": "#/components/parameters/Page" }, { "$ref": "#/components/parameters/PerPage" }],
+        "responses": { "200": { "description": "Private paginated conversation summaries" }, "401": { "description": "Patient authentication or active relationship required" }, "404": { "description": "Relationship not found" } }
+      }
+    },
+    "/patient/v1/patients/{patientRef}/conversations/{thread}": {
+      "get": {
+        "summary": "Read a linked patient conversation",
+        "parameters": [{ "$ref": "#/components/parameters/PatientRef" }, { "$ref": "#/components/parameters/Thread" }],
+        "responses": { "200": { "description": "Private conversation summary" }, "401": { "description": "Patient authentication or active relationship required" }, "404": { "description": "Conversation is not linked to this patient" } }
+      }
+    },
+    "/patient/v1/patients/{patientRef}/conversations/{thread}/messages": {
+      "get": {
+        "summary": "Read redaction-aware conversation messages",
+        "parameters": [{ "$ref": "#/components/parameters/PatientRef" }, { "$ref": "#/components/parameters/Thread" }, { "$ref": "#/components/parameters/Page" }, { "$ref": "#/components/parameters/PerPage" }],
+        "responses": { "200": { "description": "Private paginated messages with allowlisted patient-safe fields" }, "401": { "description": "Patient authentication or active relationship required" }, "404": { "description": "Conversation is not linked to this patient" } }
+      },
+      "post": {
+        "summary": "Send an idempotent in-app message to permitted clinic recipients",
+        "parameters": [{ "$ref": "#/components/parameters/PatientRef" }, { "$ref": "#/components/parameters/Thread" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["body", "idempotency_key"], "properties": { "body": { "type": "string", "minLength": 1, "maxLength": 10000 }, "idempotency_key": { "type": "string", "maxLength": 100, "pattern": "^[A-Za-z0-9._:-]+$" } } } } } },
+        "responses": { "201": { "description": "Message recorded" }, "200": { "description": "Matching idempotent replay" }, "403": { "description": "Recipient permission unavailable" }, "404": { "description": "Conversation is not linked to this patient" }, "409": { "description": "Archived conversation or key reused with a different payload" }, "429": { "description": "Rate limit reached" } }
+      }
+    },
+    "/patient/v1/patients/{patientRef}/devices": {
+      "post": {
+        "summary": "Register an encrypted device token with explicit event-scoped opt-in",
+        "parameters": [{ "$ref": "#/components/parameters/PatientRef" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["token", "platform", "push_enabled", "event_scope", "opt_in_version", "acknowledged"], "properties": { "token": { "type": "string", "pattern": "^(Expo|Exponent)PushToken\\[[A-Za-z0-9_-]{8,200}\\]$" }, "platform": { "type": "string", "enum": ["ios", "android"] }, "push_enabled": { "type": "boolean", "enum": [true] }, "event_scope": { "type": "string", "enum": ["conversation.message_received"] }, "opt_in_version": { "type": "string", "enum": ["patient-message-push-v1"] }, "acknowledged": { "type": "boolean", "enum": [true] } } } } } },
+        "responses": { "201": { "description": "Device registered. Response includes delivery_enabled=false and push_status=opted_in_delivery_deferred." }, "401": { "description": "Patient authentication or active relationship required" }, "409": { "description": "Token is already registered to a different principal" }, "422": { "description": "Invalid token or incomplete opt-in" } }
+      }
+    },
+    "/patient/v1/patients/{patientRef}/devices/{deviceRef}": {
+      "delete": {
+        "summary": "Revoke a device subscription scoped to the active patient relationship",
+        "parameters": [{ "$ref": "#/components/parameters/PatientRef" }, { "name": "deviceRef", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "Subscription revoked; no delivery occurs" }, "401": { "description": "Patient authentication or active relationship required" }, "404": { "description": "Device is not owned by this principal" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "PatientBearer": { "type": "http", "scheme": "bearer", "bearerFormat": "Patient API token" } },
+    "parameters": {
+      "PatientRef": { "name": "patientRef", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" }, "description": "Public patient relationship reference owned by the authenticated principal." },
+      "Thread": { "name": "thread", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+      "Page": { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1 } },
+      "PerPage": { "name": "per_page", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }
+    }
+  }
+}
