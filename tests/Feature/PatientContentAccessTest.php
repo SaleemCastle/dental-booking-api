@@ -106,7 +106,7 @@ class PatientContentAccessTest extends TestCase
         $tenant = Tenant::factory()->create();
         $admin = User::factory()->forTenant($tenant)->create();
         $role = Role::firstOrCreate(['slug' => Role::ADMIN], ['name' => 'Admin']);
-        $admin->roles()->attach($role);
+        app(TenantContext::class)->run($tenant, fn () => $admin->roles()->attach($role));
         $patient = app(TenantContext::class)->run($tenant, fn () => Patient::factory()->create());
         $principal = new PatientPrincipal;
         $principal->email = fake()->unique()->safeEmail();

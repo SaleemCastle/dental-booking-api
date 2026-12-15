@@ -86,6 +86,8 @@ class TenantMigrationTest extends TestCase
         }
         $patientInsurance = require database_path('migrations/2026_11_15_000001_create_patient_insurance.php');
         $patientInsurance->down();
+        $patientContentAccess = require database_path('migrations/2026_12_15_000005_create_patient_content_access.php');
+        $patientContentAccess->down();
         $patientMessaging = require database_path('migrations/2026_12_15_000004_add_patient_conversations_and_device_push.php');
         $patientMessaging->down();
         $patientAppointmentSelfService = require database_path('migrations/2026_12_15_000003_create_patient_appointment_self_service.php');
@@ -160,6 +162,7 @@ class TenantMigrationTest extends TestCase
         $charts->up();
         $plans->up();
         $documents->up();
+        $patientContentAccess->up();
         $insuranceCatalog->up();
         $evidence->up();
         $patientInsurance->up();
