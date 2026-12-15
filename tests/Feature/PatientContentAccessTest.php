@@ -79,8 +79,9 @@ class PatientContentAccessTest extends TestCase
         [$tenant, $patient, , $token, $ref, $admin] = $this->patientSession();
         Sanctum::actingAs($admin);
         $permission = Permission::firstOrCreate(['slug' => 'patient_documents.share'], ['name' => 'Share patient documents', 'resource' => 'patient_documents', 'action' => 'share']);
-        $role = $admin->roles()->firstOrFail();
-        $role->permissions()->syncWithoutDetaching([$permission->id]);
+        app(TenantContext::class)->run($tenant, function () use ($admin, $permission): void {
+            $admin->roles()->firstOrFail()->permissions()->syncWithoutDetaching([$permission->id]);
+        });
         $upload = $this->postJson("/api/patients/{$patient->id}/documents", ['file' => UploadedFile::fake()->createWithContent('care-summary.pdf', $this->pdf())])
             ->assertCreated();
         $document = PatientDocument::findOrFail($upload->json('data.document.id'));
@@ -105,8 +106,10 @@ class PatientContentAccessTest extends TestCase
     {
         $tenant = Tenant::factory()->create();
         $admin = User::factory()->forTenant($tenant)->create();
-        $role = Role::firstOrCreate(['slug' => Role::ADMIN], ['name' => 'Admin']);
-        app(TenantContext::class)->run($tenant, fn () => $admin->roles()->attach($role));
+        app(TenantContext::class)->run($tenant, function () use ($tenant, $admin): void {
+            $role = $tenant->roles()->firstOrCreate(['slug' => Role::ADMIN], ['name' => 'Admin']);
+            $admin->roles()->attach($role);
+        });
         $patient = app(TenantContext::class)->run($tenant, fn () => Patient::factory()->create());
         $principal = new PatientPrincipal;
         $principal->email = fake()->unique()->safeEmail();
