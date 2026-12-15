@@ -433,6 +433,20 @@ class TenantIsolationTest extends TestCase
 
                 continue;
             }
+            if (str_starts_with($route->uri(), 'api/patient/v1/')) {
+                if (in_array($route->uri(), [
+                    'api/patient/v1/auth/enrollment/claim',
+                    'api/patient/v1/auth/sessions',
+                    'api/patient/v1/auth/password-reset',
+                    'api/patient/v1/auth/password-reset/confirm',
+                ], true) && in_array('POST', $route->methods(), true)) {
+                    $this->assertNotContains('auth:sanctum', $route->gatherMiddleware());
+                } else {
+                    $this->assertContains('auth:patient', $route->gatherMiddleware(), $route->uri());
+                }
+
+                continue;
+            }
             // Provider callbacks authenticate their exact raw body with the tenant endpoint's signing secret.
             if ($route->uri() === 'api/webhooks/handypay/{endpoint}') {
                 $this->assertSame(['POST'], $route->methods());

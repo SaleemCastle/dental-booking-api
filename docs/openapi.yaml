@@ -65,7 +65,7 @@ paths:
                 device_name: { type: string, maxLength: 80 }
       responses:
         "201": { description: Patient bearer session and verified relationship summary. }
-        "422": { description: Invalid or expired invitation, or invalid input. }
+        "422": { description: "Invalid or expired invitation, or invalid input." }
         "429": { description: Per-IP and per-identity throttle exceeded. }
   /api/patient/v1/auth/sessions:
     post:
@@ -92,7 +92,7 @@ paths:
       summary: List active sessions for the authenticated patient
       security: [{ patientBearer: [] }]
       responses:
-        "200": { description: Active sessions, without bearer secrets. }
+        "200": { description: "Active sessions, without bearer secrets." }
         "401": { $ref: "#/components/responses/Unauthenticated" }
   /api/patient/v1/auth/sessions/rotate:
     post:

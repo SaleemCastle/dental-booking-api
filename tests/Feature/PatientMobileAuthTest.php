@@ -40,7 +40,7 @@ class PatientMobileAuthTest extends TestCase
 
     public function test_patient_token_requires_active_clinic_relationship_and_rejects_client_scope(): void
     {
-        [$tenant, $patient, $principal, $token] = $this->createPatientSession();
+        [$tenant, $patient, $principal, $token, $user] = $this->createPatientSession();
         $this->withToken($token)->getJson('/api/patient/v1/patients')
             ->assertOk()->assertHeader('X-Tenant-Id', (string) $tenant->id)
             ->assertJsonPath('data.patients.0.first_name', $patient->firstName);
