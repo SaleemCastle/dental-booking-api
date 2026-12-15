@@ -23,8 +23,8 @@ class PatientMobileSelfServiceTest extends TestCase
 
     public function test_profile_is_link_scoped_and_only_allows_low_risk_address_edits(): void
     {
-        [$tenant, $patient, $token, $ref, , $principal] = $this->session();
-        [, , , $otherRef] = $this->session($tenant);
+        [$tenant, $patient, $token, $ref, , $principal] = $this->patientSession();
+        [, , , $otherRef] = $this->patientSession($tenant);
 
         $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/profile")
             ->assertOk()->assertHeader('Cache-Control', 'private, no-store')
@@ -50,7 +50,7 @@ class PatientMobileSelfServiceTest extends TestCase
 
     public function test_guardian_can_access_only_while_verified_authority_is_current(): void
     {
-        [$tenant, $patient, $token, $ref, $user, $principal] = $this->session(relationship: 'guardian');
+        [$tenant, $patient, $token, $ref, $user, $principal] = $this->patientSession(relationship: 'guardian');
         $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/profile")
             ->assertOk()->assertJsonPath('data.patient.relationship', 'guardian');
 
@@ -71,7 +71,7 @@ class PatientMobileSelfServiceTest extends TestCase
 
     public function test_contact_change_requires_later_clinic_verification_and_does_not_enable_delivery(): void
     {
-        [, $patient, $token, $ref] = $this->session();
+        [, $patient, $token, $ref] = $this->patientSession();
         $this->withToken($token)->postJson("/api/patient/v1/patients/$ref/contact-verification-requests", [
             'channel' => 'email', 'address' => 'new-contact@example.test', 'authorized_events' => ['unapproved.event'],
         ])->assertUnprocessable();
@@ -89,7 +89,7 @@ class PatientMobileSelfServiceTest extends TestCase
 
     public function test_insurance_summary_is_paginated_and_never_returns_policy_identifiers(): void
     {
-        [$tenant, $patient, $token, $ref] = $this->session();
+        [$tenant, $patient, $token, $ref] = $this->patientSession();
         $staff = User::factory()->forTenant($tenant)->create();
         $role = Role::firstOrCreate(['slug' => 'p7-mobile-insurance-'.$staff->id], ['name' => 'P7 mobile insurance test']);
         $staff->roles()->attach($role);
@@ -118,7 +118,7 @@ class PatientMobileSelfServiceTest extends TestCase
 
     public function test_patient_and_guardian_consents_are_versioned_and_guardian_attribution_is_explicit(): void
     {
-        [, $patient, $selfToken, $selfRef] = $this->session();
+        [, $patient, $selfToken, $selfRef] = $this->patientSession();
         $data = [
             'purpose' => 'transactional', 'scope' => 'appointments', 'channel' => 'email',
             'status' => 'granted', 'text_version' => 'appointment-v1',
@@ -133,7 +133,7 @@ class PatientMobileSelfServiceTest extends TestCase
             'captured_by_patient_id' => $patient->id, 'source' => 'patient_portal', 'version' => 1,
         ]);
 
-        [$tenant, $child, $guardianToken, $guardianRef, , $guardian] = $this->session(relationship: 'guardian');
+        [$tenant, $child, $guardianToken, $guardianRef, , $guardian] = $this->patientSession(relationship: 'guardian');
         $this->withToken($guardianToken)->postJson("/api/patient/v1/patients/$guardianRef/consents", [
             ...$data, 'captured_by_patient_principal_id' => $guardian->id + 100, 'captured_by_patient_link_id' => 999,
         ])->assertUnprocessable();
@@ -150,7 +150,7 @@ class PatientMobileSelfServiceTest extends TestCase
         ]);
     }
 
-    private function session(?Tenant $tenant = null, string $relationship = 'self'): array
+    private function patientSession(?Tenant $tenant = null, string $relationship = 'self'): array
     {
         $tenant ??= Tenant::factory()->create();
         $user = User::factory()->forTenant($tenant)->create();
