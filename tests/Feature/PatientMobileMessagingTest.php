@@ -113,7 +113,7 @@ class PatientMobileMessagingTest extends TestCase
             'status' => 'revoked', 'revoked_at' => now('UTC'), 'revoked_by_user_id' => $link->verified_by_user_id,
             'revocation_reason' => 'clinic_revoked',
         ]));
-        $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/conversations/{$thread->id}")->assertNotFound();
+        $this->withToken($token)->getJson("/api/patient/v1/patients/$ref/conversations/{$thread->id}")->assertUnauthorized();
     }
 
     private function patientSession(?Tenant $tenant = null, string $relationship = 'self'): array

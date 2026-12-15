@@ -147,6 +147,12 @@ class TenantMigrationTest extends TestCase
         $migration->up();
         $integrity->up();
         $patientMobileAuth->up();
+        $platformMessaging = require database_path('migrations/2026_11_11_000001_create_platform_messaging.php');
+        $platformMessaging->up();
+        $communicationConsentHistory = require database_path('migrations/2026_11_11_000002_create_communication_consent_history.php');
+        $communicationConsentHistory->up();
+        $communicationGovernance = require database_path('migrations/2026_11_12_000001_add_communication_governance.php');
+        $communicationGovernance->up();
         $patientAppointmentSelfService->up();
         $patientMessaging->up();
         $charts->up();
