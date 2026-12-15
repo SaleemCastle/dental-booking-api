@@ -80,7 +80,7 @@ class PatientMobileSelfServiceTest extends TestCase
         ])->assertStatus(202)->assertJsonPath('data.contact.status', 'pending_verification')
             ->assertJsonMissingPath('data.contact.address');
 
-        $contact = PatientContact::where('patient_id', $patient->id)->firstOrFail();
+        $contact = PatientContact::withoutGlobalScope('tenant')->where('tenant_id', $patient->tenant_id)->where('patient_id', $patient->id)->firstOrFail();
         $this->assertNull($contact->verified_at);
         $this->assertSame(['appointment.reminder'], $contact->authorized_events);
         $this->assertNotSame('new-contact@example.test', DB::table('patient_contacts')->where('id', $contact->id)->value('address'));
