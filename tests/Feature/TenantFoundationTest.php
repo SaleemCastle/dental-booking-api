@@ -220,7 +220,7 @@ class TenantFoundationTest extends TestCase
         });
         $this->assertSame(6, Role::count());
         $this->assertSame(2, Chair::count());
-        $this->assertSame(135, Permission::count());
+        $this->assertSame(137, Permission::count());
     }
 
     public function test_stale_models_cannot_be_written_in_another_clinic(): void

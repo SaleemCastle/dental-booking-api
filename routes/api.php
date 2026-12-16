@@ -79,6 +79,13 @@ Route::prefix('patient/v1')->group(function (): void {
                 Route::get('consents', 'consents')->whereUuid('patientRef');
                 Route::post('consents', 'recordConsent')->whereUuid('patientRef');
                 Route::post('contact-verification-requests', 'requestContactVerification')->whereUuid('patientRef');
+                Route::get('treatment-plans', [\App\Http\Controllers\Api\PatientContentController::class, 'treatmentPlans'])->whereUuid('patientRef');
+                Route::get('intake/form', [\App\Http\Controllers\Api\PatientContentController::class, 'intakeForm'])->whereUuid('patientRef');
+                Route::get('intake/submissions', [\App\Http\Controllers\Api\PatientContentController::class, 'intakeHistory'])->whereUuid('patientRef');
+                Route::post('intake/submissions', [\App\Http\Controllers\Api\PatientContentController::class, 'submitIntake'])->whereUuid('patientRef')->middleware('throttle:10,1');
+                Route::get('documents', [\App\Http\Controllers\Api\PatientContentController::class, 'documents'])->whereUuid('patientRef');
+                Route::post('documents/{grantRef}/download-link', [\App\Http\Controllers\Api\PatientContentController::class, 'downloadLink'])->whereUuid('patientRef')->whereUuid('grantRef')->middleware('throttle:10,1');
+                Route::get('documents/{grantRef}/download', [\App\Http\Controllers\Api\PatientContentController::class, 'download'])->whereUuid('patientRef')->whereUuid('grantRef')->middleware('signed')->name('patient.v1.documents.download');
                 Route::get('invoices', [\App\Http\Controllers\Api\PatientBillingController::class, 'invoices'])->whereUuid('patientRef');
                 Route::get('receipts', [\App\Http\Controllers\Api\PatientBillingController::class, 'receipts'])->whereUuid('patientRef');
                 Route::post('invoices/{invoice}/checkout', [\App\Http\Controllers\Api\PatientBillingController::class, 'checkout'])->whereUuid('patientRef')->whereNumber('invoice')->middleware('throttle:10,1');
@@ -221,6 +228,8 @@ Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
     Route::get('patients/{patient}/insurance-estimates/{estimate}', [\App\Http\Controllers\Api\InsuranceEstimateController::class, 'show'])->whereNumber('patient')->whereNumber('estimate');
     Route::post('patients/{patient}/insurance-estimates/{estimate}/supersede', [\App\Http\Controllers\Api\InsuranceEstimateController::class, 'supersede'])->whereNumber('patient')->whereNumber('estimate');
     Route::post('treatment-plans/{treatment_plan}/items/{item}/insurance-estimates', [TreatmentPlanController::class, 'createItemEstimate'])->whereNumber('treatment_plan')->whereNumber('item');
+    Route::post('treatment-plans/{treatment_plan}/patient-publication', [TreatmentPlanController::class, 'publishForPatient'])->whereNumber('treatment_plan');
+    Route::delete('treatment-plans/{treatment_plan}/patient-publication', [TreatmentPlanController::class, 'revokePatientPublication'])->whereNumber('treatment_plan');
     Route::controller(\App\Http\Controllers\Api\InsuranceBenefitController::class)->group(function () {
         Route::get('insurance/plan-versions/{version}/benefits', 'planIndex')->whereNumber('version');
         Route::post('insurance/plan-versions/{version}/benefits', 'planStore')->whereNumber('version');
@@ -318,6 +327,8 @@ Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
 
     Route::get('dental-chart/metadata', [DentalChartController::class, 'metadata']);
     Route::get('patients/{patient}/documents', [PatientDocumentController::class, 'index']);
+    Route::get('patients/{patient}/intake-submissions', [\App\Http\Controllers\Api\PatientIntakeSubmissionController::class, 'index'])->whereNumber('patient');
+    Route::get('patients/{patient}/intake-submissions/{submissionRef}', [\App\Http\Controllers\Api\PatientIntakeSubmissionController::class, 'show'])->whereNumber('patient')->whereUuid('submissionRef');
     Route::get('patients/{patient}/contacts', [\App\Http\Controllers\Api\PatientContactController::class, 'index']);
     Route::post('patients/{patient}/contacts', [\App\Http\Controllers\Api\PatientContactController::class, 'store']);
     Route::post('patients/{patient}/contacts/{contact}/verify', [\App\Http\Controllers\Api\PatientContactController::class, 'verify'])->whereNumber('contact');
@@ -325,6 +336,8 @@ Route::middleware(['auth:sanctum', 'tenant'])->group(function () {
     Route::post('patients/{patient}/documents', [PatientDocumentController::class, 'store']);
     Route::get('patients/{patient}/documents/{document}', [PatientDocumentController::class, 'show']);
     Route::get('patients/{patient}/documents/{document}/download', [PatientDocumentController::class, 'download']);
+    Route::post('patients/{patient}/documents/{document}/patient-access', [PatientDocumentController::class, 'grantPatientAccess'])->whereNumber('patient')->whereNumber('document');
+    Route::delete('patients/{patient}/documents/{document}/patient-access/{grant}', [PatientDocumentController::class, 'revokePatientAccess'])->whereNumber('patient')->whereNumber('document')->whereNumber('grant');
     Route::post('patients/{patient}/documents/{document}/archive', [PatientDocumentController::class, 'archive']);
     Route::delete('patients/{patient}/documents/{document}', [PatientDocumentController::class, 'destroy'])->withTrashed();
     Route::get('patients/{patient}/treatment-plans', [TreatmentPlanController::class, 'index']);

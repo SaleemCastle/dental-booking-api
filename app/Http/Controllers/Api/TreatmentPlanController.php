@@ -75,6 +75,25 @@ class TreatmentPlanController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
+    public function publishForPatient(Request $request, TreatmentPlan $treatmentPlan, TreatmentPlanWorkflow $workflow)
+    {
+        $publication = $workflow->publishForPatient($treatmentPlan, $request->user());
+
+        return ApiResponse::success(['publication' => [
+            'publication_ref' => $publication->public_id, 'version' => $publication->version,
+            'published_at' => $publication->published_at?->toISOString(),
+        ]], 'Treatment plan published to the patient.', 201)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function revokePatientPublication(Request $request, TreatmentPlan $treatmentPlan, TreatmentPlanWorkflow $workflow)
+    {
+        $this->authorize('update', $treatmentPlan);
+        $workflow->revokePatientPublication($treatmentPlan, $request->user());
+
+        return ApiResponse::success(message: 'Patient treatment plan publication revoked.')
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     private function planResponse(TreatmentPlan $plan, int $status = 200)
     {
         return ApiResponse::success(['treatmentPlan' => new TreatmentPlanResource($plan)], 'Treatment plan retrieved.', $status)
