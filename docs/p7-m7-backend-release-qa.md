@@ -28,4 +28,3 @@ The test database was a temporary, non-persistent local `postgres:16-alpine` con
 - No hosted rollout, production credentials review, or production deployment was performed.
 - External invitation/reset and push delivery remain disabled until approved provider configuration and credentials are supplied and independently verified.
 - Production release approval remains pending the designated reviewer/owner; this report is not a production sign-off.
-
