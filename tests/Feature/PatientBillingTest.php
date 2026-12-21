@@ -60,6 +60,7 @@ class PatientBillingTest extends TestCase
         $base = "/api/patient/v1/patients/$ref";
         $invoiceResponse = $this->withToken($token)->getJson("$base/invoices")->assertOk()
             ->assertJsonPath('data.invoices.0.amount_due', '85.00')
+            ->assertJsonPath('data.invoices.0.invoice_ref', $invoice->id)
             ->assertJsonMissingPath('data.invoices.0.id')->assertJsonMissingPath('data.invoices.0.patient_id');
         $this->assertStringContainsString('private', $invoiceResponse->headers->get('Cache-Control'));
         $this->assertStringContainsString('no-store', $invoiceResponse->headers->get('Cache-Control'));
