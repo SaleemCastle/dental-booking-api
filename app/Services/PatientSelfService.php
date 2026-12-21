@@ -130,6 +130,9 @@ final class PatientSelfService
             ->whereIn('status', ['issued', 'partially_paid', 'paid'])->orderByDesc('issued_at')->orderByDesc('id')
             ->paginate($page['per_page'] ?? 20);
         $invoices->setCollection($invoices->getCollection()->map(fn (Invoice $invoice) => [
+            // This locator is safe to expose because every checkout request is
+            // re-authorized against the authenticated patient relationship.
+            'invoice_ref' => $invoice->id,
             'invoice_number' => $invoice->invoice_number,
             'amount_due' => $invoice->amount_due,
             'amount_paid' => $invoice->amount_paid,
